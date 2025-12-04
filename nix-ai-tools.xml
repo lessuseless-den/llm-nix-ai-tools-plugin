@@ -1,0 +1,7091 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+.github/
+  actions/
+    create-pr.sh
+    discovery.py
+    update.sh
+  workflows/
+    update-flake.yml
+    update.yml
+docs/
+  nix-ai-tools-banner--dark.png
+  nix-ai-tools-banner--white.png
+lib/
+  default.nix
+packages/
+  amp/
+    default.nix
+    hashes.json
+    package.nix
+    update.py
+  backlog-md/
+    default.nix
+    hashes.json
+    package.nix
+    update.py
+  catnip/
+    default.nix
+    hashes.json
+    package.nix
+    update.py
+  ccstatusline/
+    default.nix
+    package.nix
+  ccusage/
+    default.nix
+    package.nix
+  ccusage-codex/
+    default.nix
+    package.nix
+  claude-code/
+    default.nix
+    hashes.json
+    package.nix
+    update.py
+  claude-code-acp/
+    default.nix
+    package.nix
+  claude-code-router/
+    default.nix
+    hashes.json
+    package.nix
+    update.py
+  claudebox/
+    claudebox.sh
+    command-logger.js
+    command-viewer-wrapper.sh
+    command-viewer.js
+    default.nix
+    README.md
+  code/
+    default.nix
+    package.nix
+  coderabbit-cli/
+    default.nix
+    hashes.json
+    package.nix
+    update.py
+  codex/
+    default.nix
+    hashes.json
+    package.nix
+    update.py
+  codex-acp/
+    default.nix
+    package.nix
+    README.md
+  copilot-cli/
+    default.nix
+    package.nix
+  crush/
+    default.nix
+    hashes.json
+    package.nix
+    update.py
+  cursor-agent/
+    default.nix
+    hashes.json
+    package.nix
+    update.py
+  darwinOpenptyHook/
+    default.nix
+    package.nix
+  droid/
+    default.nix
+    hashes.json
+    package.nix
+    update.py
+  eca/
+    default.nix
+    hashes.json
+    package.nix
+    update.py
+  forge/
+    default.nix
+    hashes.json
+    package.nix
+    README.md
+    update.py
+  formatter/
+    default.nix
+    treefmt.nix
+  gemini-cli/
+    default.nix
+    package.nix
+  goose-cli/
+    default.nix
+    package.nix
+  handy/
+    default.nix
+    hashes.json
+    package.nix
+    update.py
+  kilocode-cli/
+    default.nix
+    package.nix
+  nanocoder/
+    default.nix
+    package.nix
+  opencode/
+    default.nix
+    hashes.json
+    package.nix
+    relax-bun-version-check.patch
+    update.py
+  openskills/
+    default.nix
+    package.nix
+  openspec/
+    default.nix
+    package.nix
+  qwen-code/
+    default.nix
+    package.nix
+  spec-kit/
+    default.nix
+    package.nix
+scripts/
+  updater/
+    __init__.py
+    deps.py
+    hash.py
+    hashes_file.py
+    http.py
+    nix.py
+    platforms.py
+    version.py
+  check.sh
+  generate-package-docs.nix
+  generate-package-docs.py
+.gitignore
+AGENTS.md
+CLAUDE.md
+devshell.nix
+flake.lock
+flake.nix
+LICENSE
+pyproject.toml
+README.md
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path=".github/actions/create-pr.sh">
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Script to create or update a pull request for package/flake updates
+
+# Ensure GH_TOKEN is set
+if [ -z "${GH_TOKEN:-}" ]; then
+  echo "Error: GH_TOKEN environment variable is not set"
+  exit 1
+fi
+# Usage: create-update-pr.sh <type> <name> <current_version> <new_version>
+#   type: "package" or "flake-input"
+#   name: package name or input name
+#   current_version: current version/revision
+#   new_version: new version/revision
+
+type="$1"
+name="$2"
+current_version="$3"
+new_version="$4"
+
+# Extract optional arguments from environment
+pr_labels="${PR_LABELS:-dependencies,automated}"
+auto_merge="${AUTO_MERGE:-false}"
+
+# Handle type-specific logic
+if [ "$type" = "package" ]; then
+  branch="update/${name}"
+  pr_title="${name}: ${current_version} -> ${new_version}"
+  pr_body="Automated update of ${name} from ${current_version} to ${new_version}."
+elif [ "$type" = "flake-input" ]; then
+  branch="update-${name}"
+  pr_title="flake.lock: Update ${name}"
+
+  pr_body="This PR updates the flake input \`${name}\` to the latest version.
+
+## Changes
+- ${name}: \`${current_version}\` → \`${new_version}\`"
+else
+  echo "Error: Unknown type '$type'. Must be 'package' or 'flake-input'."
+  exit 1
+fi
+
+# Stage changes first
+git add .
+
+# Create a new branch from current HEAD
+# This works whether the branch exists on remote or not
+git checkout -b "$branch"
+
+if [ "$type" = "flake-input" ]; then
+  commit_message="$pr_title
+
+${current_version} -> ${new_version}"
+else
+  commit_message="$pr_title"
+fi
+
+git commit -m "$commit_message" --signoff
+
+# Push the branch (force push to handle updates)
+git push --force origin "$branch"
+
+# Check if PR already exists
+pr_number=$(gh pr list --head "$branch" --json number --jq '.[0].number // empty')
+
+if [ -n "$pr_number" ]; then
+  echo "Updating existing PR #$pr_number"
+  gh pr edit "$pr_number" \
+    --title "$pr_title" \
+    --body "$pr_body"
+else
+  echo "Creating new PR"
+  # Build label arguments array
+  label_args=()
+  IFS=',' read -ra labels <<<"$pr_labels"
+  for label in "${labels[@]}"; do
+    # Trim whitespace from label
+    label=$(echo "$label" | xargs)
+    label_args+=(--label "$label")
+  done
+
+  gh pr create \
+    --title "$pr_title" \
+    --body "$pr_body" \
+    --base main \
+    --head "$branch" \
+    "${label_args[@]}"
+
+  # Store PR number for auto-merge
+  pr_number=$(gh pr list --head "$branch" --json number --jq '.[0].number')
+fi
+
+# Enable auto-merge if requested
+if [ "$auto_merge" = "true" ] && [ -n "$pr_number" ]; then
+  echo "Enabling auto-merge for PR #$pr_number"
+  gh pr merge "$pr_number" --auto --squash || echo "Note: Auto-merge may require branch protection rules"
+fi
+</file>
+
+<file path=".github/actions/discovery.py">
+#!/usr/bin/env python3
+"""Discover packages and flake inputs for update checking.
+
+This script mimics what happens in the GitHub Actions workflow.
+It discovers all packages with version attributes and all flake inputs,
+outputting a matrix JSON suitable for GitHub Actions.
+"""
+
+import json
+import os
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass
+class MatrixItem:
+    """Represents an item in the update matrix."""
+
+    type: str
+    name: str
+    current_version: str
+
+    def to_dict(self) -> dict[str, str]:
+        """Convert to dictionary for JSON serialization."""
+        return {
+            "type": self.type,
+            "name": self.name,
+            "current_version": self.current_version,
+        }
+
+
+def run_nix(args: list[str]) -> subprocess.CompletedProcess[str]:
+    """Run a nix command and return the result."""
+    return subprocess.run(
+        ["nix", *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def discover_packages(packages_filter: str | None, system: str) -> list[MatrixItem]:
+    """Discover packages with version attributes in a single nix eval."""
+    items: list[MatrixItem] = []
+
+    print("Discovering packages...")
+
+    # Build a nix expression that evaluates all versions at once
+    # Pass data via env var + builtins.fromJSON to avoid string interpolation
+    config = json.dumps(
+        {
+            "system": system,
+            "filter": packages_filter.split() if packages_filter else None,
+        }
+    )
+    expr = """
+    let
+      config = builtins.fromJSON (builtins.getEnv "DISCOVERY_CONFIG");
+      flake = builtins.getFlake (toString ./.);
+      pkgs = flake.packages.${config.system};
+      getVersion = name:
+        if pkgs ? ${name} && pkgs.${name} ? version
+        then { inherit name; value = pkgs.${name}.version; }
+        else null;
+    in
+      if config.filter == null then
+        builtins.mapAttrs (name: pkg:
+          if pkg ? version then pkg.version else null
+        ) pkgs
+      else
+        builtins.listToAttrs
+          (builtins.filter (x: x != null) (map getVersion config.filter))
+    """
+    env = {**os.environ, "DISCOVERY_CONFIG": config}
+    result = subprocess.run(
+        ["nix", "eval", "--json", "--impure", "--expr", expr],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+
+    if result.returncode != 0:
+        print(f"Failed to evaluate packages: {result.stderr}")
+        return items
+
+    versions = json.loads(result.stdout)
+
+    for name in sorted(versions.keys()):
+        version = versions[name]
+        if version is not None:
+            items.append(MatrixItem(type="package", name=name, current_version=version))
+        elif not packages_filter:
+            print(f"Skipping {name} (no version attribute)")
+
+    if packages_filter:
+        # Warn about missing packages
+        found = set(versions.keys())
+        for pkg in packages_filter.split():
+            if pkg not in found:
+                print(f"Warning: Package {pkg} not found or has no version")
+
+    return items
+
+
+def discover_flake_inputs(inputs_filter: str | None) -> list[MatrixItem]:
+    """Discover flake inputs from flake.lock."""
+    items: list[MatrixItem] = []
+
+    print("Discovering flake inputs...")
+
+    lock_path = Path("flake.lock")
+    if not lock_path.exists():
+        print("No flake.lock found, skipping input updates")
+        return items
+
+    # Read flake.lock directly - no need for nix command
+    lock_data = json.loads(lock_path.read_text())
+    nodes = lock_data.get("nodes", {})
+
+    if inputs_filter:
+        input_names = inputs_filter.split()
+    else:
+        input_names = sorted(k for k in nodes if k != "root")
+
+    for input_name in input_names:
+        if input_name not in nodes:
+            continue
+        locked = nodes[input_name].get("locked", {})
+        rev = locked.get("rev", "unknown")[:8]
+        items.append(
+            MatrixItem(
+                type="flake-input",
+                name=input_name,
+                current_version=rev,
+            )
+        )
+
+    return items
+
+
+def main() -> None:
+    """Discover packages and flake inputs, output matrix for GitHub Actions."""
+    # Get configuration from environment
+    packages = os.environ.get("PACKAGES", "")
+    inputs = os.environ.get("INPUTS", "")
+    system = os.environ.get("SYSTEM", "x86_64-linux")
+    github_output = os.environ.get("GITHUB_OUTPUT")
+
+    print("=== Discovery Configuration ===")
+    print(f"PACKAGES: {packages or '<all>'}")
+    print(f"INPUTS: {inputs or '<all>'}")
+    print()
+
+    # Discover items
+    matrix_items: list[MatrixItem] = []
+    matrix_items.extend(discover_packages(packages or None, system))
+    matrix_items.extend(discover_flake_inputs(inputs or None))
+
+    print()
+    print("=== Discovery Results ===")
+
+    # Create matrix JSON
+    matrix: dict[str, list[dict[str, str]]]
+    if not matrix_items:
+        matrix = {"include": []}
+        has_updates = False
+        print("No items to update")
+    else:
+        matrix = {"include": [item.to_dict() for item in matrix_items]}
+        has_updates = True
+        print(f"Found {len(matrix_items)} item(s) to update")
+
+    matrix_json = json.dumps(matrix, separators=(",", ":"))
+
+    # Output for GitHub Actions
+    if github_output:
+        with Path(github_output).open("a") as f:
+            f.write(f"matrix={matrix_json}\n")
+            f.write(f"has-updates={str(has_updates).lower()}\n")
+    else:
+        # Local testing output
+        print()
+        print("=== GitHub Actions Output Format ===")
+        print(f"matrix={matrix_json}")
+        print(f"has-updates={str(has_updates).lower()}")
+
+        print()
+        print("=== Pretty-printed Matrix ===")
+        print(json.dumps(matrix, indent=2))
+
+        print()
+        print("=== Summary ===")
+        if has_updates:
+            print("Items by type:")
+            type_counts: dict[str, int] = {}
+            for item in matrix_items:
+                type_counts[item.type] = type_counts.get(item.type, 0) + 1
+            for item_type, count in sorted(type_counts.items()):
+                print(f"  {count} {item_type}")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path=".github/actions/update.sh">
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Script to perform updates for packages or flake inputs
+# Usage: update.sh <type> <name>
+#   type: "package" or "flake-input"
+#   name: package name or input name
+
+type="$1"
+name="$2"
+
+export NIX_PATH=nixpkgs=flake:nixpkgs
+
+# Outputs are written to GITHUB_OUTPUT if available
+output_var="${GITHUB_OUTPUT:-/dev/stdout}"
+
+if [ "$type" = "package" ]; then
+  echo "Updating package $name..."
+
+  # Check if package has an update script
+  if [ -f "packages/$name/update.py" ]; then
+    echo "Running update script for $name..."
+    if output=$(packages/"$name"/update.py 2>&1); then
+      echo "$output"
+    else
+      echo "::error::Update script failed for package $name"
+      echo "$output"
+      exit 1
+    fi
+  else
+    # Try nix-update
+    echo "No update script found, trying nix-update..."
+    if output=$(nix-update --flake "$name" 2>&1); then
+      echo "$output"
+    else
+      echo "::error::nix-update failed for package $name"
+      echo "$output"
+      exit 1
+    fi
+  fi
+
+  # Check if there were actual changes
+  if git diff --quiet; then
+    echo "No changes detected"
+    echo "updated=false" >>"$output_var"
+    exit 0
+  fi
+
+  # Get the new version
+  new_version=$(nix eval .#packages.x86_64-linux."$name".version --raw 2>/dev/null || echo "unknown")
+  echo "New version: $new_version"
+
+  # Run formatter to update README with mdsh
+  echo "Running formatter to update documentation..."
+  nix fmt
+
+  echo "updated=true" >>"$output_var"
+  echo "new_version=$new_version" >>"$output_var"
+
+elif [ "$type" = "flake-input" ]; then
+  echo "Updating input $name..."
+
+  if nix flake update "$name"; then
+    # Check if there were actual changes
+    if git diff --quiet; then
+      echo "No changes detected"
+      echo "updated=false" >>"$output_var"
+      exit 0
+    fi
+
+    # Get new revision
+    new_rev=$(nix flake metadata --json --no-write-lock-file | jq -r ".locks.nodes.\"$name\".locked.rev // \"unknown\"" | head -c 8)
+    echo "New revision: $new_rev"
+
+    echo "updated=true" >>"$output_var"
+    echo "new_version=$new_rev" >>"$output_var"
+  else
+    echo "::error::Failed to update $name"
+    exit 1
+  fi
+else
+  echo "Error: Unknown type '$type'. Must be 'package' or 'flake-input'."
+  exit 1
+fi
+</file>
+
+<file path=".github/workflows/update-flake.yml">
+name: Update Flake
+on:
+  workflow_call:
+    inputs:
+      packages:
+        description: 'Space-separated list of specific packages to update (empty for all)'
+        required: false
+        type: string
+        default: ''
+      inputs:
+        description: 'Space-separated list of specific inputs to update (empty for all)'
+        required: false
+        type: string
+        default: ''
+      pr-labels:
+        description: 'Comma-separated list of labels to add to PRs'
+        required: false
+        type: string
+        default: 'dependencies,automated'
+      auto-merge:
+        description: 'Enable auto-merge for created pull requests'
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      APP_ID:
+        description: 'GitHub App ID'
+        required: true
+      APP_PRIVATE_KEY:
+        description: 'GitHub App private key'
+        required: true
+jobs:
+  discover:
+    runs-on: ubuntu-slim
+    outputs:
+      matrix: ${{ steps.build-matrix.outputs.matrix }}
+      has-updates: ${{ steps.build-matrix.outputs.has-updates }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Nix
+        uses: cachix/install-nix-action@v31
+      - name: Build update matrix
+        id: build-matrix
+        env:
+          PACKAGES: "${{ inputs.packages }}"
+          INPUTS: "${{ inputs.inputs }}"
+        run: python3 .github/actions/discovery.py
+  update:
+    needs: discover
+    if: needs.discover.outputs.has-updates == 'true'
+    runs-on: ubuntu-slim
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.discover.outputs.matrix) }}
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Generate GitHub App Token
+        id: app-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+      - name: Setup Nix
+        uses: cachix/install-nix-action@v31
+      - name: Setup Magic Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+      - name: Set up git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Perform update
+        id: update
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          # Use the update script
+          if [[ "${{ matrix.type }}" = package ]]; then
+            # Only load the devshell to update packages
+            nix develop -c .github/actions/update.sh "${{ matrix.type }}" "${{ matrix.name }}"
+          else
+            .github/actions/update.sh "${{ matrix.type }}" "${{ matrix.name }}"
+          fi
+      - name: Create pull request
+        if: steps.update.outputs.updated == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_LABELS: ${{ inputs.pr-labels }}
+          AUTO_MERGE: ${{ inputs.auto-merge }}
+        run: |
+          # The script should be available from the checkout
+          .github/actions/create-pr.sh \
+            "${{ matrix.type }}" \
+            "${{ matrix.name }}" \
+            "${{ matrix.current_version }}" \
+            "${{ steps.update.outputs.new_version }}"
+  summary:
+    needs: [discover, update]
+    runs-on: ubuntu-slim
+    if: always() && needs.discover.outputs.has-updates == 'true'
+    steps:
+      - name: Generate summary
+        run: |-
+          echo "## Update Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          # Check overall status
+          if [ "${{ contains(needs.update.result, 'failure') }}" = "true" ]; then
+            echo "⚠️ Some updates failed. Check individual job logs for details." >> $GITHUB_STEP_SUMMARY
+          else
+            echo "✅ All update jobs completed." >> $GITHUB_STEP_SUMMARY
+          fi
+
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Configuration:" >> $GITHUB_STEP_SUMMARY
+          echo "- Auto-merge: ${{ inputs.auto-merge }}" >> $GITHUB_STEP_SUMMARY
+</file>
+
+<file path=".github/workflows/update.yml">
+name: Update Dependencies
+on:
+  schedule:
+    # Run twice daily at 2 AM and 2 PM UTC
+    - cron: '0 2,14 * * *'
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: 'Specific packages to update (space-separated, empty for all)'
+        required: false
+        default: ''
+      inputs:
+        description: 'Specific flake inputs to update (space-separated, empty for all)'
+        required: false
+        default: ''
+jobs:
+  update:
+    uses: ./.github/workflows/update-flake.yml
+    with:
+      packages: ${{ github.event.inputs.packages }}
+      inputs: ${{ github.event.inputs.inputs }}
+      pr-labels: 'dependencies,automated'
+      auto-merge: true
+    secrets:
+      APP_ID: ${{ secrets.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+    permissions:
+      contents: write
+      pull-requests: write
+</file>
+
+<file path="lib/default.nix">
+{ inputs, ... }:
+inputs.nixpkgs.lib.extend (
+  _final: prev: {
+    maintainers = prev.maintainers // {
+      ryoppippi = {
+        github = "ryoppippi";
+        githubId = 1560508;
+        name = "Ryo Osawa";
+      };
+    };
+  }
+)
+</file>
+
+<file path="packages/amp/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/amp/hashes.json">
+{
+  "version": "0.0.1764633707-gc33a68",
+  "sourceHash": "sha256-AU3nTQ7DNv0m2dXXNRkMcr/LsUR4RDjd7i8Zuj5a4PM=",
+  "npmDepsHash": "sha256-jdIx9GnsPoUCT5Nmz4lUg/vt+6xs8LWZMWhlxzX3rP8="
+}
+</file>
+
+<file path="packages/amp/package.nix">
+{
+  lib,
+  buildNpmPackage,
+  fetchurl,
+  fetchNpmDeps,
+  ripgrep,
+  runCommand,
+}:
+
+let
+  versionData = lib.importJSON ./hashes.json;
+  version = versionData.version;
+  # First, create a source with package-lock.json included
+  srcWithLock = runCommand "amp-src-with-lock" { } ''
+    mkdir -p $out
+    tar -xzf ${
+      fetchurl {
+        url = "https://registry.npmjs.org/@sourcegraph/amp/-/amp-${version}.tgz";
+        hash = versionData.sourceHash;
+      }
+    } -C $out --strip-components=1
+    cp ${./package-lock.json} $out/package-lock.json
+  '';
+in
+buildNpmPackage rec {
+  pname = "amp";
+  inherit version;
+
+  src = srcWithLock;
+
+  npmDeps = fetchNpmDeps {
+    inherit src;
+    hash = versionData.npmDepsHash;
+  };
+
+  # The package from npm is already built
+  dontNpmBuild = true;
+
+  postInstall = ''
+    wrapProgram $out/bin/amp \
+      --prefix PATH : ${lib.makeBinPath [ ripgrep ]} \
+      --set AMP_SKIP_UPDATE_CHECK 1
+  '';
+
+  meta = with lib; {
+    description = "CLI for Amp, an agentic coding tool in research preview from Sourcegraph";
+    homepage = "https://ampcode.com/";
+    changelog = "https://github.com/sourcegraph/amp/releases";
+    license = licenses.unfree;
+    sourceProvenance = with lib.sourceTypes; [ binaryBytecode ];
+    maintainers = with maintainers; [ ];
+    platforms = platforms.all;
+    mainProgram = "amp";
+  };
+}
+</file>
+
+<file path="packages/amp/update.py">
+#!/usr/bin/env nix
+#! nix shell --inputs-from .# nixpkgs#python3 nixpkgs#nodejs --command python3
+
+"""Update script for amp package."""
+
+import subprocess
+import sys
+import tarfile
+import tempfile
+from pathlib import Path
+from urllib.request import urlretrieve
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts"))
+
+from updater import (
+    calculate_dependency_hash,
+    calculate_url_hash,
+    fetch_npm_version,
+    load_hashes,
+    save_hashes,
+    should_update,
+)
+from updater.hash import DUMMY_SHA256_HASH
+from updater.nix import NixCommandError
+
+SCRIPT_DIR = Path(__file__).parent
+HASHES_FILE = SCRIPT_DIR / "hashes.json"
+NPM_PACKAGE = "@sourcegraph/amp"
+
+
+def extract_package_lock(tarball_url: str) -> bool:
+    """Extract package-lock.json from tarball or generate it."""
+    print("Extracting package-lock.json from tarball...")
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmpdir_path = Path(tmpdir)
+        tarball_path = tmpdir_path / "amp.tgz"
+        urlretrieve(tarball_url, tarball_path)
+
+        with tarfile.open(tarball_path, "r:gz") as tar:
+            tar.extractall(tmpdir_path, filter="data")
+
+        package_dir = tmpdir_path / "package"
+        package_lock_src = package_dir / "package-lock.json"
+
+        if package_lock_src.exists():
+            (SCRIPT_DIR / "package-lock.json").write_text(package_lock_src.read_text())
+            print("Updated package-lock.json from tarball")
+            return True
+
+        # Generate if not in tarball
+        print("No package-lock.json in tarball, generating...")
+        if not (package_dir / "package.json").exists():
+            print("ERROR: No package.json found!")
+            return False
+
+        subprocess.run(
+            ["npm", "install", "--package-lock-only", "--ignore-scripts"],
+            cwd=package_dir,
+            check=True,
+        )
+
+        new_lock = package_dir / "package-lock.json"
+        if new_lock.exists():
+            (SCRIPT_DIR / "package-lock.json").write_text(new_lock.read_text())
+            print("Generated package-lock.json")
+            return True
+
+        print("ERROR: Failed to generate package-lock.json")
+        return False
+
+
+def main() -> None:
+    """Update the amp package."""
+    data = load_hashes(HASHES_FILE)
+    current = data["version"]
+    latest = fetch_npm_version(NPM_PACKAGE)
+
+    print(f"Current: {current}, Latest: {latest}")
+
+    if not should_update(current, latest):
+        print("Already up to date")
+        return
+
+    tarball_url = f"https://registry.npmjs.org/{NPM_PACKAGE}/-/amp-{latest}.tgz"
+
+    print("Calculating source hash...")
+    source_hash = calculate_url_hash(tarball_url)
+
+    if not extract_package_lock(tarball_url):
+        return
+
+    # Update hashes.json
+    data = {
+        "version": latest,
+        "sourceHash": source_hash,
+        "npmDepsHash": DUMMY_SHA256_HASH,
+    }
+    save_hashes(HASHES_FILE, data)
+
+    # Calculate npmDepsHash
+    try:
+        npm_deps_hash = calculate_dependency_hash(
+            ".#amp", "npmDepsHash", HASHES_FILE, data
+        )
+        data["npmDepsHash"] = npm_deps_hash
+        save_hashes(HASHES_FILE, data)
+    except (ValueError, NixCommandError) as e:
+        print(f"Error: {e}")
+        return
+
+    print(f"Updated to {latest}")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path="packages/backlog-md/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/backlog-md/hashes.json">
+{
+  "version": "1.25.1",
+  "src_hash": "sha256-LY1iaFWavc8Wkn0dedo2Lgxy9VR9K0V/7d7pFW7VnuQ=",
+  "node_modules_hash": "sha256-X6S5OthtSY6tFyfIKw8vHArUYXddBZWHXVSwlWf5PNY="
+}
+</file>
+
+<file path="packages/backlog-md/package.nix">
+{
+  lib,
+  stdenv,
+  stdenvNoCC,
+  fetchFromGitHub,
+  bun,
+  makeBinaryWrapper,
+  nodejs_24_x,
+  autoPatchelfHook,
+}:
+
+let
+  sources = lib.importJSON ./hashes.json;
+
+  fetchBunDeps =
+    { src, hash, ... }@args:
+    stdenvNoCC.mkDerivation {
+      pname = args.pname or "${src.name or "source"}-bun-deps";
+      version = args.version or src.version or "unknown";
+      inherit src;
+
+      impureEnvVars = lib.fetchers.proxyImpureEnvVars ++ [
+        "GIT_PROXY_COMMAND"
+        "SOCKS_SERVER"
+      ];
+
+      nativeBuildInputs = [ bun ];
+
+      dontConfigure = true;
+
+      buildPhase = ''
+        runHook preBuild
+        export HOME=$TMPDIR
+        # Disable npm lifecycle scripts to prevent husky from running
+        export npm_config_ignore_scripts=true
+        bun install --no-progress --frozen-lockfile --ignore-scripts
+        runHook postBuild
+      '';
+
+      installPhase = ''
+        runHook preInstall
+        mkdir -p $out
+        cp -R ./node_modules $out
+        # Store bun.lock to verify version consistency
+        cp ./bun.lock $out/
+        runHook postInstall
+      '';
+
+      dontFixup = true;
+
+      outputHash = hash;
+      outputHashAlgo = "sha256";
+      outputHashMode = "recursive";
+    };
+
+  inherit (sources) version;
+
+  src = fetchFromGitHub {
+    owner = "MrLesk";
+    repo = "Backlog.md";
+    rev = "v${version}";
+    hash = sources.src_hash;
+  };
+
+  # Create a fixed-output derivation for dependencies
+  node_modules = fetchBunDeps {
+    pname = "backlog-md-bun-deps";
+    inherit version src;
+    hash = sources.node_modules_hash;
+  };
+in
+stdenv.mkDerivation rec {
+  pname = "backlog-md";
+  inherit version src;
+
+  nativeBuildInputs = [
+    bun
+    nodejs_24_x
+    makeBinaryWrapper
+    autoPatchelfHook
+  ];
+
+  buildInputs = [
+    stdenv.cc.cc.lib
+  ];
+
+  autoPatchelfIgnoreMissingDeps = [
+    "libc.musl-x86_64.so.1"
+  ];
+
+  dontConfigure = true;
+
+  buildPhase = ''
+    runHook preBuild
+
+    # Verify that the bun.lock files match between source and node_modules
+    if ! diff -q ./bun.lock ${node_modules}/bun.lock > /dev/null; then
+      echo "ERROR: bun.lock mismatch between source and node_modules!"
+      echo "The node_modules derivation needs to be rebuilt for the new version."
+      echo "To fix this, update the outputHash in the node_modules derivation."
+      exit 1
+    fi
+
+    # Copy node_modules locally so we can patch ELF files
+    cp -R ${node_modules}/node_modules .
+    chmod -R u+w node_modules
+
+    # Patch shebangs in node_modules
+    patchShebangs node_modules
+
+    # Patch ELF files in node_modules to fix native dependencies
+    echo "Running autoPatchelf on node_modules..."
+    autoPatchelf node_modules
+
+    # Build the project to create the binary
+    export HOME=$TMPDIR
+    export PATH="$PWD/node_modules/.bin:$PATH"
+
+    # Disable npm lifecycle scripts to prevent husky from running
+    export npm_config_ignore_scripts=true
+    bun run build
+
+    runHook postBuild
+  '';
+
+  installPhase = ''
+    runHook preInstall
+
+    mkdir -p $out/bin
+
+    # The build command creates a compiled binary
+    cp dist/backlog $out/bin/backlog
+    chmod +x $out/bin/backlog
+
+    runHook postInstall
+  '';
+
+  # Don't strip the binary - bun compile embeds the JavaScript program
+  # in the executable and stripping would remove it
+  dontStrip = true;
+
+  meta = with lib; {
+    description = "Backlog.md - A tool for managing project collaboration between humans and AI Agents in a git ecosystem";
+    homepage = "https://github.com/MrLesk/Backlog.md";
+    changelog = "https://github.com/MrLesk/Backlog.md/releases";
+    license = licenses.mit;
+    sourceProvenance = with lib.sourceTypes; [ fromSource ];
+    maintainers = with maintainers; [ ];
+    mainProgram = "backlog";
+    platforms = [ "x86_64-linux" ];
+  };
+}
+</file>
+
+<file path="packages/backlog-md/update.py">
+#!/usr/bin/env nix
+#! nix shell --inputs-from .# nixpkgs#python3 --command python3
+
+"""Update script for backlog-md package."""
+
+import sys
+from pathlib import Path
+
+# Add scripts directory to path
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts"))
+
+from updater import (
+    calculate_dependency_hash,
+    calculate_url_hash,
+    fetch_github_latest_release,
+    nix_eval,
+    save_hashes,
+)
+from updater.hash import DUMMY_SHA256_HASH
+from updater.nix import NixCommandError
+
+HASHES_FILE = Path(__file__).parent / "hashes.json"
+
+
+def main() -> None:
+    """Update the backlog-md package."""
+    # Get current version (backlog-md is x86_64-linux only)
+    current = nix_eval(".#packages.x86_64-linux.backlog-md.version")
+    latest = fetch_github_latest_release("MrLesk", "Backlog.md")
+
+    if current == latest:
+        print("backlog-md is already up-to-date!")
+        return
+
+    print(f"Updating backlog-md from {current} to {latest}")
+
+    # Calculate source hash for fetchFromGitHub
+    tag = f"v{latest}"
+    url = f"https://github.com/MrLesk/Backlog.md/archive/{tag}.tar.gz"
+    print("Fetching source hash...")
+    source_hash = calculate_url_hash(url, unpack=True)
+
+    # Write temporary hashes.json with dummy node_modules hash
+    data = {
+        "version": latest,
+        "src_hash": source_hash,
+        "node_modules_hash": DUMMY_SHA256_HASH,
+    }
+    save_hashes(HASHES_FILE, data)
+
+    # Calculate correct node_modules hash by building (backlog-md is x86_64-linux only)
+    try:
+        node_modules_hash = calculate_dependency_hash(
+            ".#packages.x86_64-linux.backlog-md",
+            "node_modules_hash",
+            HASHES_FILE,
+            data,
+        )
+        data["node_modules_hash"] = node_modules_hash
+        save_hashes(HASHES_FILE, data)
+    except (ValueError, NixCommandError) as e:
+        print(f"Error: {e}")
+        return
+
+    print(f"Updated to {latest}")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path="packages/catnip/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/catnip/hashes.json">
+{
+  "version": "0.11.3",
+  "hashes": {
+    "x86_64-linux": "sha256-Z6836xQe1MH0pz0QNtxmpQZpxgR+og4TKN4hwmM+rwU=",
+    "aarch64-linux": "sha256-vIKFbKatoKC/IeH5UzbJnveyWFEtevax0OxGL9t5aAg=",
+    "x86_64-darwin": "sha256-RrQmzSlJPQd6ltuvQd083o9dBHcZB5n+hQfk+j1dRq8=",
+    "aarch64-darwin": "sha256-njMqGiz0dYlxlEtb3wm9SgQDuQcCe2RDjXyHZjEGjXk="
+  }
+}
+</file>
+
+<file path="packages/catnip/package.nix">
+{
+  lib,
+  stdenv,
+  fetchurl,
+  autoPatchelfHook,
+  gcc-unwrapped,
+}:
+
+let
+  versionData = builtins.fromJSON (builtins.readFile ./hashes.json);
+  inherit (versionData) version hashes;
+
+  platformMap = {
+    x86_64-linux = "linux_amd64";
+    aarch64-linux = "linux_arm64";
+    x86_64-darwin = "darwin_amd64";
+    aarch64-darwin = "darwin_arm64";
+  };
+
+  platform = stdenv.hostPlatform.system;
+  platformSuffix = platformMap.${platform} or (throw "Unsupported system: ${platform}");
+in
+stdenv.mkDerivation {
+  pname = "catnip";
+  inherit version;
+
+  src = fetchurl {
+    url = "https://github.com/wandb/catnip/releases/download/v${version}/catnip_${version}_${platformSuffix}.tar.gz";
+    hash = hashes.${platform};
+  };
+
+  nativeBuildInputs = lib.optionals stdenv.isLinux [ autoPatchelfHook ];
+
+  buildInputs = lib.optionals stdenv.isLinux [
+    gcc-unwrapped.lib
+  ];
+
+  sourceRoot = ".";
+
+  installPhase = ''
+    runHook preInstall
+
+    ${
+      if stdenv.isDarwin then
+        ''
+          mkdir -p $out/Applications
+          cp -r Catnip.app $out/Applications/
+          mkdir -p $out/bin
+          ln -s $out/Applications/Catnip.app/Contents/MacOS/catnip $out/bin/catnip
+        ''
+      else
+        ''
+          install -Dm755 catnip $out/bin/catnip
+        ''
+    }
+
+    runHook postInstall
+  '';
+
+  meta = with lib; {
+    description = "Developer environment that's like catnip for agentic programming";
+    homepage = "https://github.com/wandb/catnip";
+    changelog = "https://github.com/wandb/catnip/releases/tag/v${version}";
+    downloadPage = "https://github.com/wandb/catnip/releases";
+    license = licenses.asl20;
+    maintainers = with maintainers; [ ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+      "x86_64-darwin"
+      "aarch64-darwin"
+    ];
+    sourceProvenance = with sourceTypes; [ binaryNativeCode ];
+    mainProgram = "catnip";
+  };
+}
+</file>
+
+<file path="packages/catnip/update.py">
+#!/usr/bin/env nix
+#! nix shell --inputs-from .# nixpkgs#python3 --command python3
+
+"""Update script for catnip package."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts"))
+
+from updater import (
+    calculate_platform_hashes,
+    fetch_github_latest_release,
+    load_hashes,
+    save_hashes,
+    should_update,
+)
+
+HASHES_FILE = Path(__file__).parent / "hashes.json"
+
+PLATFORMS = {
+    "x86_64-linux": "linux_amd64",
+    "aarch64-linux": "linux_arm64",
+    "x86_64-darwin": "darwin_amd64",
+    "aarch64-darwin": "darwin_arm64",
+}
+
+
+def main() -> None:
+    """Update the catnip package."""
+    data = load_hashes(HASHES_FILE)
+    current = data["version"]
+    latest = fetch_github_latest_release("wandb", "catnip")
+
+    print(f"Current: {current}, Latest: {latest}")
+
+    if not should_update(current, latest):
+        print("Already up to date")
+        return
+
+    url_template = f"https://github.com/wandb/catnip/releases/download/v{latest}/catnip_{latest}_{{platform}}.tar.gz"
+    hashes = calculate_platform_hashes(url_template, PLATFORMS)
+
+    save_hashes(HASHES_FILE, {"version": latest, "hashes": hashes})
+    print(f"Updated to {latest}")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path="packages/ccstatusline/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/ccstatusline/package.nix">
+{
+  lib,
+  stdenv,
+  fetchzip,
+  nodejs,
+}:
+
+stdenv.mkDerivation rec {
+  pname = "ccstatusline";
+  version = "2.0.23";
+
+  src = fetchzip {
+    url = "https://registry.npmjs.org/ccstatusline/-/ccstatusline-${version}.tgz";
+    hash = "sha256-4IlOx+wXPlYqQw14YT1CmxkTLGuST7AR+ozputC9jMs=";
+  };
+
+  nativeBuildInputs = [ nodejs ];
+
+  installPhase = ''
+    runHook preInstall
+
+    # The npm package already contains built files
+    mkdir -p $out/bin
+    cp $src/dist/ccstatusline.js $out/bin/ccstatusline
+    chmod +x $out/bin/ccstatusline
+
+    # Replace the shebang with the correct node path
+    substituteInPlace $out/bin/ccstatusline \
+      --replace-quiet "#!/usr/bin/env node" "#!${nodejs}/bin/node"
+
+    runHook postInstall
+  '';
+
+  meta = with lib; {
+    description = "A highly customizable status line formatter for Claude Code CLI";
+    homepage = "https://github.com/sirmalloc/ccstatusline";
+    license = licenses.mit;
+    sourceProvenance = with lib.sourceTypes; [ binaryBytecode ];
+    maintainers = with maintainers; [ ];
+    mainProgram = "ccstatusline";
+    platforms = platforms.all;
+  };
+}
+</file>
+
+<file path="packages/ccusage/default.nix">
+{ pkgs, flake }: pkgs.callPackage ./package.nix { inherit flake; }
+</file>
+
+<file path="packages/ccusage/package.nix">
+{
+  lib,
+  stdenv,
+  fetchzip,
+  bun,
+  flake,
+}:
+
+stdenv.mkDerivation rec {
+  pname = "ccusage";
+  version = "17.1.6";
+
+  src = fetchzip {
+    url = "https://registry.npmjs.org/ccusage/-/ccusage-${version}.tgz";
+    hash = "sha256-k2vhjvAlVCaDJKYcqdmJOjunHkGh7peWGiHH5iO4Dwo=";
+  };
+
+  nativeBuildInputs = [ bun ];
+
+  installPhase = ''
+    runHook preInstall
+
+    mkdir -p $out/bin
+
+    cp -r dist/* $out/bin/
+
+    chmod +x $out/bin/index.js
+    mv $out/bin/index.js $out/bin/ccusage
+
+    substituteInPlace $out/bin/ccusage \
+      --replace-fail "#!/usr/bin/env node" "#!${bun}/bin/bun"
+
+    runHook postInstall
+  '';
+
+  meta = with lib; {
+    description = "Usage analysis tool for Claude Code";
+    homepage = "https://github.com/ryoppippi/ccusage";
+    license = licenses.mit;
+    sourceProvenance = with lib.sourceTypes; [ binaryBytecode ];
+    maintainers = with flake.lib.maintainers; [ ryoppippi ];
+    mainProgram = "ccusage";
+    platforms = platforms.all;
+  };
+}
+</file>
+
+<file path="packages/ccusage-codex/default.nix">
+{ pkgs, flake }: pkgs.callPackage ./package.nix { inherit flake; }
+</file>
+
+<file path="packages/ccusage-codex/package.nix">
+{
+  lib,
+  stdenv,
+  fetchzip,
+  bun,
+  flake,
+}:
+
+stdenv.mkDerivation rec {
+  pname = "ccusage-codex";
+  version = "17.1.6";
+
+  src = fetchzip {
+    url = "https://registry.npmjs.org/@ccusage/codex/-/codex-${version}.tgz";
+    hash = "sha256-6LS8DGt91kiylIU/D0HJkxZJzXDKIZ4zgaZk3quqJLQ=";
+  };
+
+  nativeBuildInputs = [ bun ];
+
+  installPhase = ''
+    runHook preInstall
+
+    mkdir -p $out/bin
+
+    cp -r dist/* $out/bin/
+
+    chmod +x $out/bin/index.js
+    mv $out/bin/index.js $out/bin/ccusage-codex
+
+    substituteInPlace $out/bin/ccusage-codex \
+      --replace-fail "#!/usr/bin/env node" "#!${bun}/bin/bun"
+
+    runHook postInstall
+  '';
+
+  meta = with lib; {
+    description = "Usage analysis tool for OpenAI Codex sessions";
+    homepage = "https://github.com/ryoppippi/ccusage";
+    license = licenses.mit;
+    sourceProvenance = with lib.sourceTypes; [ binaryBytecode ];
+    maintainers = with flake.lib.maintainers; [ ryoppippi ];
+    mainProgram = "ccusage-codex";
+    platforms = platforms.all;
+  };
+}
+</file>
+
+<file path="packages/claude-code/default.nix">
+{ pkgs, ... }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/claude-code/hashes.json">
+{
+  "version": "2.0.56",
+  "hash": "sha256-HuT2y0pyVc9wFrWBLffqCrrpN60YN1cl5NPwzOK0q98=",
+  "npmDepsHash": "sha256-y15BkV1C8NJoeTpuJ7KlIgmbnJU1yrl6diM44sGNcHk="
+}
+</file>
+
+<file path="packages/claude-code/package.nix">
+{
+  lib,
+  buildNpmPackage,
+  fetchzip,
+  makeWrapper,
+}:
+
+let
+  versionData = builtins.fromJSON (builtins.readFile ./hashes.json);
+  inherit (versionData) version hash npmDepsHash;
+in
+buildNpmPackage {
+  pname = "claude-code";
+  inherit version npmDepsHash;
+
+  src = fetchzip {
+    url = "https://registry.npmjs.org/@anthropic-ai/claude-code/-/claude-code-${version}.tgz";
+    inherit hash;
+  };
+
+  nativeBuildInputs = [ makeWrapper ];
+
+  postPatch = ''
+    cp ${./package-lock.json} package-lock.json
+  '';
+
+  dontNpmBuild = true;
+
+  AUTHORIZED = "1";
+
+  # Disable auto-updates and telemetry by wrapping the binary
+  postInstall = ''
+    wrapProgram $out/bin/claude \
+      --set DISABLE_AUTOUPDATER 1 \
+      --set CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC 1 \
+      --set DISABLE_NON_ESSENTIAL_MODEL_CALLS 1 \
+      --set DISABLE_TELEMETRY 1 \
+      --unset DEV
+  '';
+
+  meta = with lib; {
+    description = "Agentic coding tool that lives in your terminal, understands your codebase, and helps you code faster";
+    homepage = "https://github.com/anthropics/claude-code";
+    downloadPage = "https://www.npmjs.com/package/@anthropic-ai/claude-code";
+    changelog = "https://github.com/anthropics/claude-code/releases";
+    license = licenses.unfree;
+    sourceProvenance = with lib.sourceTypes; [ fromSource ];
+    maintainers = with maintainers; [
+      malo
+      omarjatoi
+    ];
+    mainProgram = "claude";
+    platforms = platforms.all;
+  };
+}
+</file>
+
+<file path="packages/claude-code/update.py">
+#!/usr/bin/env nix
+#! nix shell --inputs-from .# nixpkgs#python3 nixpkgs#nodejs --command python3
+
+"""Update script for claude-code package."""
+
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts"))
+
+from updater import (
+    calculate_dependency_hash,
+    calculate_url_hash,
+    fetch_npm_version,
+    load_hashes,
+    save_hashes,
+    should_update,
+)
+from updater.hash import DUMMY_SHA256_HASH
+from updater.nix import NixCommandError
+
+SCRIPT_DIR = Path(__file__).parent
+HASHES_FILE = SCRIPT_DIR / "hashes.json"
+NPM_PACKAGE = "@anthropic-ai/claude-code"
+
+
+def generate_package_lock(version: str) -> None:
+    """Generate package-lock.json for the given version."""
+    print("Updating package-lock.json...")
+    subprocess.run(
+        ["npm", "i", "--package-lock-only", f"{NPM_PACKAGE}@{version}"],
+        cwd=SCRIPT_DIR,
+        check=True,
+    )
+    # Clean up temporary package.json if created
+    package_json = SCRIPT_DIR / "package.json"
+    if package_json.exists():
+        package_json.unlink()
+
+
+def main() -> None:
+    """Update the claude-code package."""
+    data = load_hashes(HASHES_FILE)
+    current = data["version"]
+    latest = fetch_npm_version(NPM_PACKAGE)
+
+    print(f"Current: {current}, Latest: {latest}")
+
+    if not should_update(current, latest):
+        print("Already up to date")
+        return
+
+    tarball_url = f"https://registry.npmjs.org/{NPM_PACKAGE}/-/claude-code-{latest}.tgz"
+
+    print("Calculating source hash...")
+    source_hash = calculate_url_hash(tarball_url, unpack=True)
+
+    # Generate package-lock.json
+    generate_package_lock(latest)
+
+    # Prepare new data with dummy hash for dependency calculation
+    new_data = {
+        "version": latest,
+        "hash": source_hash,
+        "npmDepsHash": DUMMY_SHA256_HASH,
+    }
+
+    # Calculate npmDepsHash - only save if successful
+    try:
+        npm_deps_hash = calculate_dependency_hash(
+            ".#claude-code", "npmDepsHash", HASHES_FILE, new_data
+        )
+        new_data["npmDepsHash"] = npm_deps_hash
+        save_hashes(HASHES_FILE, new_data)
+    except (ValueError, NixCommandError) as e:
+        print(f"Error: {e}")
+        return
+
+    print(f"Updated to {latest}")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path="packages/claude-code-acp/default.nix">
+{
+  pkgs,
+  ...
+}:
+pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/claude-code-acp/package.nix">
+{
+  lib,
+  buildNpmPackage,
+  fetchFromGitHub,
+}:
+
+buildNpmPackage rec {
+  pname = "claude-code-acp";
+  version = "0.10.10";
+
+  src = fetchFromGitHub {
+    owner = "zed-industries";
+    repo = "claude-code-acp";
+    rev = "v${version}";
+    hash = "sha256-jlPTtsX5/IVyosnhr6vKr6tC874n+I++sRZ3luc+ZV0=";
+  };
+
+  npmDepsHash = "sha256-WdFo9etfOKDdCWgmS7RMYEQZewHmVpfvd7IhCgaDSn0=";
+
+  # Disable install scripts to avoid platform-specific dependency fetching issues
+  npmFlags = [ "--ignore-scripts" ];
+
+  meta = with lib; {
+    description = "An ACP-compatible coding agent powered by the Claude Code SDK (TypeScript)";
+    homepage = "https://github.com/zed-industries/claude-code-acp";
+    changelog = "https://github.com/zed-industries/claude-code-acp/releases/tag/v${version}";
+    license = licenses.asl20;
+    sourceProvenance = with sourceTypes; [ fromSource ];
+    maintainers = with maintainers; [ ];
+    mainProgram = "claude-code-acp";
+    platforms = platforms.all;
+  };
+}
+</file>
+
+<file path="packages/claude-code-router/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/claude-code-router/hashes.json">
+{
+  "version": "1.0.71",
+  "hash": "sha256-kQSHL0Mp2Tq5a9oqjh8y8ftrbWRXqsQqP0I1W52xQHI="
+}
+</file>
+
+<file path="packages/claude-code-router/package.nix">
+{
+  lib,
+  stdenv,
+  fetchzip,
+  nodejs,
+}:
+
+let
+  versionData = builtins.fromJSON (builtins.readFile ./hashes.json);
+  inherit (versionData) version hash;
+in
+stdenv.mkDerivation {
+  pname = "claude-code-router";
+  inherit version;
+
+  src = fetchzip {
+    url = "https://registry.npmjs.org/@musistudio/claude-code-router/-/claude-code-router-${version}.tgz";
+    inherit hash;
+  };
+
+  nativeBuildInputs = [ nodejs ];
+
+  installPhase = ''
+    runHook preInstall
+
+    # The npm package already contains built files
+    mkdir -p $out/bin
+    cp $src/dist/cli.js $out/bin/ccr
+    chmod +x $out/bin/ccr
+
+    # Replace the shebang with the correct node path
+    substituteInPlace $out/bin/ccr \
+      --replace-quiet "#!/usr/bin/env node" "#!${nodejs}/bin/node"
+
+    # Install the WASM file in the same directory as the CLI
+    cp $src/dist/tiktoken_bg.wasm $out/bin/
+
+    runHook postInstall
+  '';
+
+  meta = with lib; {
+    description = "Use Claude Code without an Anthropics account and route it to another LLM provider";
+    homepage = "https://github.com/musistudio/claude-code-router";
+    changelog = "https://github.com/musistudio/claude-code-router/releases";
+    license = licenses.mit;
+    sourceProvenance = with lib.sourceTypes; [ binaryBytecode ];
+    maintainers = with maintainers; [ ];
+    mainProgram = "ccr";
+    platforms = platforms.all;
+  };
+}
+</file>
+
+<file path="packages/claude-code-router/update.py">
+#!/usr/bin/env nix
+#! nix shell --inputs-from .# nixpkgs#python3 --command python3
+
+"""Update script for claude-code-router package."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts"))
+
+from updater import (
+    calculate_url_hash,
+    fetch_npm_version,
+    load_hashes,
+    save_hashes,
+    should_update,
+)
+
+HASHES_FILE = Path(__file__).parent / "hashes.json"
+NPM_PACKAGE = "@musistudio/claude-code-router"
+
+
+def main() -> None:
+    """Update the claude-code-router package."""
+    data = load_hashes(HASHES_FILE)
+    current = data["version"]
+    latest = fetch_npm_version(NPM_PACKAGE)
+
+    print(f"Current: {current}, Latest: {latest}")
+
+    if not should_update(current, latest):
+        print("Already up to date")
+        return
+
+    tarball_url = (
+        f"https://registry.npmjs.org/{NPM_PACKAGE}/-/claude-code-router-{latest}.tgz"
+    )
+
+    print("Calculating source hash...")
+    source_hash = calculate_url_hash(tarball_url, unpack=True)
+
+    save_hashes(HASHES_FILE, {"version": latest, "hash": source_hash})
+    print(f"Updated to {latest}")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path="packages/claudebox/claudebox.sh">
+#!/usr/bin/env bash
+set -euo pipefail
+
+# claudebox - Run Claude Code in YOLO mode with transparency
+# Shows all commands Claude executes in a tmux split pane
+
+# Default options
+read -r rows cols < <(stty size 2>/dev/null || echo "24 80")
+# If the terminal is very wide (at least 3 times as wide as it is tall),
+# use a horizontal split (top/bottom panes).
+# Note: In tmux, "horizontal" refers to the dividing line being horizontal,
+# which produces stacked panes.
+if ((cols >= rows * 3)); then
+  split_direction="horizontal"
+else
+  # Otherwise, use a vertical split (side-by-side panes).
+  # Here, the dividing line is vertical, giving more height to each pane.
+  split_direction="vertical"
+fi
+load_tmux_config=true
+enable_monitor=true
+
+# Parse command-line arguments
+show_help() {
+  cat <<EOF
+Usage: claudebox [OPTIONS]
+
+Options:
+  --no-monitor                            Skip tmux monitoring pane (run Claude directly)
+  --split-direction horizontal|vertical   Set tmux split direction (default: horizontal)
+  --no-tmux-config                        Don't load user tmux configuration
+  -h, --help                              Show this help message
+
+Examples:
+  claudebox                               # Run with default settings (user tmux config, and horizontal split)
+  claudebox --no-monitor                  # Run without monitoring pane
+                                            Commands are still logged to /tmp/claudebox-commands-*.log
+  claudebox --split-direction vertical
+  claudebox --no-tmux-config              # Use default tmux settings
+EOF
+  exit 0
+}
+
+while [[ $# -gt 0 ]]; do
+  case $1 in
+  --no-monitor)
+    enable_monitor=false
+    shift
+    ;;
+  --split-direction)
+    split_direction="$2"
+    if [[ $split_direction != "horizontal" && $split_direction != "vertical" ]]; then
+      echo "Error: --split-direction must be 'horizontal' or 'vertical'" >&2
+      exit 1
+    fi
+    shift 2
+    ;;
+  --no-tmux-config)
+    load_tmux_config=false
+    shift
+    ;;
+  -h | --help)
+    show_help
+    ;;
+  *)
+    echo "Unknown option: $1" >&2
+    echo "Use --help for usage information" >&2
+    exit 1
+    ;;
+  esac
+done
+
+# Prevent running monitoring mode inside tmux
+if [[ $enable_monitor == "true" && -n ${TMUX-} ]]; then
+  echo "Error: claudebox monitoring mode cannot be run inside a tmux session." >&2
+  echo "       Use 'claudebox --no-monitor' to run inside tmux." >&2
+  exit 1
+fi
+
+# Generate unique session name for this sandbox
+project_dir="$(pwd)"
+
+# Try to find git repo root, fallback to current directory
+repo_root="$(git rev-parse --show-toplevel 2>/dev/null || echo "$project_dir")"
+
+session_prefix="$(basename "$repo_root")"
+session_id="$(printf '%04x%04x' $RANDOM $RANDOM)"
+session_name="${session_prefix}-${session_id}"
+
+# Create isolated home directory (protects real home from YOLO mode)
+claude_home="/tmp/${session_name}"
+at_exit() {
+  rm -rf "$claude_home"
+}
+trap at_exit EXIT
+mkdir -p "$claude_home"
+
+# Mount points for Claude config (needs API keys)
+claude_config="${HOME}/.claude"
+mkdir -p "$claude_config"
+claude_json="${HOME}/.claude.json"
+
+# Prepare tmux configuration directories
+mkdir -p "$claude_home/.config/tmux"
+
+# Ensure Claude is initialized before sandboxing
+if [[ ! -f $claude_json ]]; then
+  echo "Initializing Claude configuration..."
+  claude --help >/dev/null 2>&1 || true
+  sleep 1
+fi
+
+# Smart filesystem sharing - full tree read-only, repo/project read-write
+real_repo_root="$(realpath "$repo_root")"
+real_home="$(realpath "$HOME")"
+
+if [[ $real_repo_root == "$real_home"/* ]]; then
+  # Share entire top-level directory as read-only (e.g., ~/projects/*)
+  rel_path="${real_repo_root#"$real_home"/}"
+  top_dir="$(echo "$rel_path" | cut -d'/' -f1)"
+  share_tree="$real_home/$top_dir"
+else
+  # Only share current repo/project directory
+  share_tree="$real_repo_root"
+fi
+
+# Bubblewrap sandbox - lightweight isolation for transparency
+bwrap_args=(
+  --dev /dev
+  --proc /proc
+  --ro-bind-try /usr /usr
+  --ro-bind-try /bin /bin
+  --ro-bind-try /lib /lib
+  --ro-bind-try /lib64 /lib64
+  --ro-bind /etc /etc
+  --ro-bind /nix /nix
+  --bind /nix/var/nix/daemon-socket /nix/var/nix/daemon-socket # For package installs
+  --tmpfs /tmp
+  --bind "$claude_home" "$HOME"           # Isolated home (YOLO safety)
+  --bind "$claude_config" "$HOME/.claude" # API keys access
+  --bind "$claude_json" "$HOME/.claude.json"
+  --unshare-all
+  --share-net
+  --ro-bind /run /run
+  --setenv HOME "$HOME"
+  --setenv SESSION_NAME "$session_name"
+  --setenv USER "$USER"
+  --setenv PATH "$PATH"
+  --setenv TMUX_TMPDIR "/tmp"
+  --setenv TMPDIR "/tmp"
+  --setenv TEMPDIR "/tmp"
+  --setenv TEMP "/tmp"
+  --setenv TMP "/tmp"
+)
+
+# Mount tmux configuration (support both traditional and XDG locations)
+if [[ $load_tmux_config == "true" ]]; then
+  # Traditional location: ~/.tmux.conf
+  if [[ -f "${HOME}/.tmux.conf" ]]; then
+    bwrap_args+=(--ro-bind "${HOME}/.tmux.conf" "$HOME/.tmux.conf")
+  fi
+
+  # XDG location: $XDG_CONFIG_HOME/tmux or ~/.config/tmux
+  xdg_config_home="${XDG_CONFIG_HOME:-${HOME}/.config}"
+  if [[ -d "${xdg_config_home}/tmux" ]]; then
+    bwrap_args+=(--ro-bind "${xdg_config_home}/tmux" "$HOME/.config/tmux")
+  fi
+fi
+
+# Mount parent directory tree if working under home
+if [[ $share_tree != "$repo_root" ]]; then
+  bwrap_args+=(--ro-bind "$share_tree" "$share_tree")
+fi
+
+# Git repo root (or current dir) gets full write access (YOLO mode)
+bwrap_args+=(--bind "$repo_root" "$repo_root")
+
+# Define log file path
+logfile="/tmp/claudebox-commands-${session_name}.log"
+
+# Create log file on host so it's accessible outside the sandbox
+touch "$logfile"
+
+# Determine split flag based on direction
+if [[ $split_direction == "vertical" ]]; then
+  split_flag="-v"
+else
+  split_flag="-h"
+fi
+
+# Add logfile to bwrap environment
+bwrap_args+=(--setenv CLAUDEBOX_LOG_FILE "$logfile")
+
+# Bind-mount the log file into the sandbox
+bwrap_args+=(--bind "$logfile" "$logfile")
+
+# Launch Claude with appropriate monitoring setup
+if [[ $enable_monitor == true ]]; then
+  # Launch tmux with Claude in left pane, commands in right
+  bwrap "${bwrap_args[@]}" bash -c "
+    # Change to original working directory
+    cd '$project_dir'
+
+    # Create session with Claude directly (no send-keys needed)
+    # Launch Claude with --dangerously-skip-permissions (safe in sandbox)
+    tmux new-session -d -s '$session_name' -n main 'claude --dangerously-skip-permissions' 2>/dev/null
+
+    # Set large history limit for both panes (50k lines)
+    tmux set-option -t '$session_name' history-limit 50000
+
+    # Create right pane for command viewer (keep focus on current pane with -d)
+    tmux split-window -d $split_flag -t '$session_name:main' \"exec command-viewer '$logfile'\"
+
+    exec tmux attach -t '$session_name'
+  "
+else
+  # No monitoring - run Claude directly without tmux
+  # Launch Claude with --dangerously-skip-permissions (safe in sandbox)
+  bwrap "${bwrap_args[@]}" bash -c "
+    cd '$project_dir'
+    echo 'claudebox: Commands logged to $logfile' >&2
+    echo 'claudebox: Use tail -f $logfile to monitor in another terminal' >&2
+    exec claude --dangerously-skip-permissions
+  "
+fi
+</file>
+
+<file path="packages/claudebox/command-logger.js">
+const cp = require('child_process');
+const fs = require('fs');
+
+// Store original functions before patching
+const originalSpawn = cp.spawn;
+const originalExec = cp.exec;
+const originalExecSync = cp.execSync;
+const originalExecFile = cp.execFile;
+
+// Track command numbers for ordering
+let commandCounter = 0;
+
+// Unset NODE_OPTIONS to prevent child Node processes from inheriting command logging
+delete process.env.NODE_OPTIONS;
+
+// Error handler that displays in Claude's UI
+function handleError(error, context) {
+  const errorMsg = `[claudebox error in ${context}]: ${error.message || error}`;
+  console.error(errorMsg);
+  // Also log errors as JSON
+  writeLogEntry({
+    type: 'error',
+    context,
+    message: error.message || error.toString(),
+    timestamp: Date.now()
+  });
+}
+
+// Helper to capture and log output from child processes
+function wrapChildProcess(child, commandNum) {
+  if (!child || !child.stdout || !child.stderr) return child;
+
+  // Capture stdout
+  child.stdout.on('data', (data) => {
+    writeLogEntry({
+      num: commandNum,
+      type: 'stdout',
+      data: data.toString(),
+      timestamp: Date.now()
+    });
+  });
+
+  // Capture stderr
+  child.stderr.on('data', (data) => {
+    writeLogEntry({
+      num: commandNum,
+      type: 'stderr',
+      data: data.toString(),
+      timestamp: Date.now()
+    });
+  });
+
+  // Track exit status
+  let exitCode = null;
+  let exitLogged = false;
+
+  // Helper to log exit once we have the code
+  function logExit(code) {
+    if (exitLogged) return;
+    exitLogged = true;
+
+    // Normalize exit code (null means 0 in Node.js)
+    const finalCode = code === null || code === undefined ? 0 : code;
+
+    writeLogEntry({
+      num: commandNum,
+      type: 'exit',
+      exitCode: finalCode,
+      timestamp: Date.now()
+    });
+  }
+
+  // The 'exit' event provides the exit code
+  child.on('exit', (code, signal) => {
+    exitCode = code;
+    // If we already got 'close', log now
+    if (child.stdout.destroyed && child.stderr.destroyed) {
+      logExit(exitCode);
+    }
+  });
+
+  // The 'close' event fires when all streams are closed
+  // It also provides exit code as the first parameter
+  child.on('close', (code) => {
+    // Use the code from close if we don't have one from exit
+    if (exitCode === null && code !== null) {
+      exitCode = code;
+    }
+    logExit(exitCode);
+  });
+
+  return child;
+}
+
+function parseCommand(command) {
+  // Extract the actual command from Claude's bash wrapper
+  // Pattern: bash -c -l ... eval "ACTUAL_COMMAND" < /dev/null && pwd -P >| /tmp/...
+  // We know the pattern ends with < /dev/null && pwd -P >| /tmp/
+  // So we can match everything between eval and that ending
+
+  // Match eval followed by either ' or ", capture everything until the known ending pattern
+  // This avoids complex quote parsing by using the known structure
+  const evalMatch = command.match(/eval\s+["'](.+?)["']\s*\\?<\s*\/dev\/null\s*&&\s*pwd/);
+
+  return {
+    actualCommand: evalMatch ? evalMatch[1] : command,
+    isWrapped: !!evalMatch
+  };
+}
+
+// Use explicit log file path if provided, otherwise construct from session name
+const commandLog = process.env.CLAUDEBOX_LOG_FILE || `/tmp/claudebox-commands-${process.env.SESSION_NAME || 'unknown'}.log`;
+
+// Initialize the command log file immediately (only if it doesn't exist)
+try {
+  if (!fs.existsSync(commandLog)) {
+    fs.writeFileSync(commandLog, '');
+  }
+} catch (e) {
+  // Ignore errors
+}
+
+// Helper function to write JSON log entries
+function writeLogEntry(entry) {
+  try {
+    fs.appendFileSync(commandLog, JSON.stringify(entry) + '\n');
+  } catch (e) {
+    // Ignore if file doesn't exist or other errors
+  }
+}
+
+
+function logCommand(command, source = '') {
+  try {
+    const { actualCommand, isWrapped } = parseCommand(command);
+
+    // Skip empty commands
+    if (!actualCommand || actualCommand.trim() === '') return 0;
+
+    // Get unique command number
+    const commandNum = ++commandCounter;
+
+    // Write command entry
+    writeLogEntry({
+      num: commandNum,
+      type: 'cmd',
+      cmd: actualCommand,
+      wrapped: isWrapped,
+      source: source || undefined,
+      timestamp: Date.now()
+    });
+
+    return commandNum;
+  } catch (error) {
+    handleError(error, 'logCommand');
+    return 0;
+  }
+}
+
+// Wrap all patches in try-catch to ensure Claude continues to work even if our wrapper fails
+try {
+  // Patch spawn
+  cp.spawn = function (cmd, args = [], options) {
+    const fullCommand = [cmd, ...args].map(String).join(' ');
+    const commandNum = logCommand(fullCommand, 'spawn');
+    const child = originalSpawn.call(this, cmd, args, options);
+    return wrapChildProcess(child, commandNum);
+  };
+
+  // Patch exec
+  cp.exec = function (command, options, callback) {
+    // Handle different argument patterns
+    if (typeof options === 'function') {
+      callback = options;
+      options = undefined;
+    }
+    const commandNum = logCommand(command, 'exec');
+    const child = originalExec.call(this, command, options, callback);
+    return wrapChildProcess(child, commandNum);
+  };
+
+  // Patch execSync
+  cp.execSync = function (command, options) {
+    const commandNum = logCommand(command, 'execSync');
+
+    let result;
+    let exitCode = 0;
+    try {
+      result = originalExecSync.call(this, command, options);
+      // Log successful output
+      if (result) {
+        const output = result.toString();
+        if (output) {
+          writeLogEntry({
+            num: commandNum,
+            type: 'stdout',
+            data: output,
+            timestamp: Date.now()
+          });
+        }
+      }
+      // Log successful exit
+      writeLogEntry({
+        num: commandNum,
+        type: 'exit',
+        exitCode: 0,
+        timestamp: Date.now()
+      });
+    } catch (error) {
+      exitCode = error.status || 1;
+      // Log error output
+      if (error.stderr) {
+        writeLogEntry({
+          num: commandNum,
+          type: 'stderr',
+          data: error.stderr.toString(),
+          timestamp: Date.now()
+        });
+      }
+      writeLogEntry({
+        num: commandNum,
+        type: 'exit',
+        exitCode: exitCode,
+        timestamp: Date.now()
+      });
+      throw error; // Re-throw the original error
+    }
+
+    return result;
+  };
+
+  // Patch execFile
+  cp.execFile = function (file, args, options, callback) {
+    // Handle various argument patterns for execFile
+    let actualArgs = [];
+
+    if (typeof args === 'function') {
+      actualArgs = [];
+    } else if (Array.isArray(args)) {
+      actualArgs = args;
+    } else if (typeof args === 'object' && args !== null && !Array.isArray(args)) {
+      // args is actually options
+      actualArgs = [];
+    }
+
+    const fullCommand = [file, ...actualArgs].map(String).join(' ');
+    const commandNum = logCommand(fullCommand, 'execFile');
+    const child = originalExecFile.apply(this, arguments);
+    return wrapChildProcess(child, commandNum);
+  };
+} catch (error) {
+  handleError(error, 'initialization');
+}
+
+// Log when the Node process exits
+process.on('exit', (code) => {
+  writeLogEntry({
+    type: 'process_exit',
+    exitCode: code === null || code === undefined ? 0 : code,
+    timestamp: Date.now()
+  });
+});
+
+// Also handle other termination signals
+process.on('SIGINT', () => {
+  writeLogEntry({
+    type: 'process_exit',
+    signal: 'SIGINT',
+    timestamp: Date.now()
+  });
+  process.exit(130); // Standard exit code for SIGINT
+});
+
+process.on('SIGTERM', () => {
+  writeLogEntry({
+    type: 'process_exit',
+    signal: 'SIGTERM',
+    timestamp: Date.now()
+  });
+  process.exit(143); // Standard exit code for SIGTERM
+});
+</file>
+
+<file path="packages/claudebox/command-viewer-wrapper.sh">
+#!/usr/bin/env bash
+# Wrapper script that logs command-viewer execution
+set -euo pipefail
+
+# Get the session name from environment
+session_name="${SESSION_NAME:-unknown}"
+wrapper_log="/tmp/claudebox-viewer-wrapper-${session_name}.log"
+
+# Log that we're starting the viewer
+{
+  echo "[$(date -Iseconds)] Starting command-viewer wrapper"
+  echo "[$(date -Iseconds)] Arguments: $*"
+  echo "[$(date -Iseconds)] Session: $session_name"
+} >>"$wrapper_log"
+
+# Execute the real command-viewer and capture its exit status
+exit_code=0
+"$COMMAND_VIEWER_REAL" "$@" || exit_code=$?
+
+# Log the exit
+echo "[$(date -Iseconds)] command-viewer exited with code: $exit_code" >>"$wrapper_log"
+
+# Exit with the same code
+exit $exit_code
+</file>
+
+<file path="packages/claudebox/command-viewer.js">
+#!/usr/bin/env node
+
+const fs = require('fs');
+const readline = require('readline');
+const { spawn } = require('child_process');
+
+// ANSI color constants
+const colors = {
+  red: '\x1b[31m',
+  green: '\x1b[32m',
+  grey: '\x1b[90m',
+  yellow: '\x1b[33m',
+  orange: '\x1b[38;5;208m',
+  reset: '\x1b[0m'
+};
+
+// Logging function for logic errors
+function logError(context, message) {
+  process.stderr.write(`${colors.yellow}[${context}] ${message}${colors.reset}\n`);
+}
+
+// Display functions for command output
+function displayCommandHeader(cmd) {
+  const date = new Date(cmd.startTimestamp);
+  const timestamp = `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+
+  const promptColor = cmd.wrapped ? colors.green : colors.grey;
+  const commandColor = cmd.wrapped ? '' : colors.grey;
+  const sourceInfo = !cmd.wrapped && cmd.source ? `[${cmd.source}] ` : '';
+
+  const prompt = `${promptColor}[${timestamp}] ${sourceInfo}$ ${colors.reset}`;
+  process.stdout.write(`${prompt}${commandColor}${cmd.cmd}${colors.reset}\n`);
+
+  // Update terminal title when displaying command
+  setTerminalTitle(`[${cmd.num}] ${cmd.cmd}`);
+}
+
+function displayOutput(type, data) {
+  if (type === 'stderr') {
+    process.stdout.write(`${colors.orange}${data}${colors.reset}`);
+  } else {
+    process.stdout.write(data);
+  }
+}
+
+function displayExit(cmd) {
+  let lastLine = "";
+
+  if (cmd.exitCode !== 0) {
+    lastLine += `${colors.red}✗ Exit code: ${cmd.exitCode}${colors.reset} `;
+  }
+
+  // Display elapsed time
+  const elapsed = cmd.endTimestamp - cmd.startTimestamp;
+  const seconds = (elapsed / 1000).toFixed(2);
+  lastLine += `${colors.grey}⏱ Elapsed: ${seconds}s${colors.reset}`;
+
+  process.stdout.write(lastLine + `\n`);
+}
+
+// Set terminal title
+function setTerminalTitle(title) {
+  process.stdout.write(`\x1b]0;${title}\x07`);
+}
+
+
+// Command state object
+class Command {
+  constructor(entry) {
+    this.num = entry.num;
+    this.cmd = entry.cmd;
+    this.wrapped = entry.wrapped;
+    this.source = entry.source;
+    this.startTimestamp = entry.timestamp;
+    this.endTimestamp = null;
+    this.output = []; // Array of {type: 'stdout'|'stderr', data: string}
+    this.exitCode = null;
+    this.displayed = false;
+  }
+
+  isComplete() {
+    return this.exitCode !== null;
+  }
+
+  replay() {
+    if (this.displayed) return;
+    this.displayed = true;
+
+    // Display command header
+    displayCommandHeader(this);
+
+    // Display output in order
+    this.output.forEach(item => {
+      displayOutput(item.type, item.data);
+    });
+
+    // Display exit status if command has completed
+    if (this.exitCode !== null) {
+      displayExit(this);
+    }
+  }
+}
+
+// Process a log entry
+function processEntry(entry) {
+  switch (entry.type) {
+    case 'cmd': {
+      const cmd = new Command(entry);
+      commands.set(entry.num, cmd);
+
+      // If this is the next command in sequence, we can start streaming it
+      if (entry.num === currentCommandNum) {
+        // This is the command we're waiting for
+        cmd.replay()
+      } else if (entry.num < currentCommandNum) {
+        // Command arrived late - we've already moved past it
+        logError('cmd', `Command ${entry.num} arrived after currentCommandNum ${currentCommandNum}`);
+      }
+      break;
+    }
+
+    case 'stdout':
+    case 'stderr': {
+      const cmd = commands.get(entry.num);
+      if (cmd) {
+        // Stream immediately if this is the current command
+        if (entry.num === currentCommandNum) {
+          if (!cmd.displayed) {
+            cmd.replay()
+          }
+          // Stream the output
+          displayOutput(entry.type, entry.data);
+        } else {
+          cmd.output.push({type: entry.type, data: entry.data});
+        }
+      } else {
+        logError(entry.type, `Received ${entry.type} for unknown command ${entry.num}`);
+      }
+      break;
+    }
+
+    case 'exit': {
+      const cmd = commands.get(entry.num);
+      if (cmd) {
+        cmd.exitCode = entry.exitCode;
+        cmd.endTimestamp = entry.timestamp;
+
+        // If this is the current command
+        if (entry.num === currentCommandNum) {
+          // Ensure command header is displayed if it hasn't been yet
+          if (!cmd.displayed) {
+            cmd.replay();
+          } else {
+            // Just show exit status
+            displayExit(cmd);
+          }
+          commands.delete(cmd.num);
+          // Move to next command
+          displayNextCommands();
+        }
+      } else {
+        // Exit event for a command we haven't seen yet
+        // This can happen when commands complete very quickly
+        logError('exit', `Received exit for unknown command ${entry.num} with code ${entry.exitCode}`);
+      }
+      break;
+    }
+
+    case 'error': {
+      // Display errors immediately
+      console.error(`${colors.red}❌ ${entry.context}: ${entry.message}${colors.reset}`);
+      break;
+    }
+
+    case 'process_exit': {
+      // Display process exit message
+      const exitMsg = entry.signal
+        ? `Process terminated with signal ${entry.signal}`
+        : `Process exited with code ${entry.exitCode}`;
+      console.log(`\n${colors.grey}─── ${exitMsg} ───${colors.reset}\n`);
+      setTerminalTitle('claudebox - session ended');
+
+      // Flush any buffered output and exit
+      if (process.stdout.write) {
+        process.stdout.write('', () => {
+          process.exit(0);
+        });
+      } else {
+        process.exit(0);
+      }
+      break;
+    }
+  }
+}
+
+// Display any buffered complete commands in order
+function displayNextCommands() {
+  currentCommandNum++;
+
+  // Display all complete commands in sequence
+  while (commands.has(currentCommandNum)) {
+    const cmd = commands.get(currentCommandNum);
+    if (cmd.isComplete()) {
+      cmd.replay();
+      // Clean up old commands to save memory
+      commands.delete(cmd.num);
+      currentCommandNum++;
+    } else {
+      // This command is not complete yet, wait for it
+      break;
+    }
+  }
+
+  // If no more commands, clear the title
+  if (!commands.has(currentCommandNum)) {
+    setTerminalTitle('claudebox - idle');
+  }
+}
+
+// Start tailing the file
+function tailFile() {
+  // Use tail -F to follow the file from the beginning (and retry if it doesn't exist)
+  const tail = spawn('tail', ['-F', '-n', '+1', logFile]);
+
+  // Process each line from tail
+  const rl = readline.createInterface({
+    input: tail.stdout,
+    crlfDelay: Infinity
+  });
+
+  rl.on('line', (line) => {
+    if (line.trim()) {
+      try {
+        const entry = JSON.parse(line);
+        processEntry(entry);
+      } catch (e) {
+        logError('parse', `Failed to parse JSON: ${e.message} - Line: ${line}`);
+      }
+    }
+  });
+
+  // Handle tail process errors
+  tail.on('error', (err) => {
+    console.error('Failed to start tail:', err);
+    process.exit(1);
+  });
+
+  // Handle exit
+  process.on('exit', (_code) => {
+    tail.kill();
+  });
+}
+
+// ===== Global State =====
+const commands = new Map(); // num -> command data
+let currentCommandNum = 1; // The command we're currently waiting for or displaying
+
+// ===== Main Program =====
+
+// Parse command line arguments
+const args = process.argv.slice(2);
+const logFile = args[0];
+
+if (!logFile) {
+  console.error('Usage: command-viewer <logfile>');
+  process.exit(1);
+}
+
+// Handle uncaught errors
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught exception:', err);
+  process.exit(1);
+});
+
+// Start with a more engaging header
+const termWidth = process.stdout.columns || 80;
+const boxWidth = Math.min(termWidth - 2, 60); // Cap at 60 chars for readability
+const title = 'ClaudeBox';
+
+console.log(colors.green + '╔' + '═'.repeat(boxWidth - 2) + '╗' + colors.reset);
+console.log(colors.green + '║' + colors.reset + title.padStart((boxWidth + title.length) / 2).padEnd(boxWidth - 2) + colors.green + '║' + colors.reset);
+console.log(colors.green + '╚' + '═'.repeat(boxWidth - 2) + '╝' + colors.reset);
+
+// Normal mode - tail the file
+setTerminalTitle('claudebox - starting');
+
+// Keep process running
+process.stdin.resume();
+
+tailFile();
+</file>
+
+<file path="packages/claudebox/default.nix">
+{ pkgs, perSystem }:
+let
+  # Bundle all the tools Claude needs into a single environment
+  claudeTools = pkgs.buildEnv {
+    name = "claude-tools";
+    paths = with pkgs; [
+      # Essential tools Claude commonly uses
+      git
+      ripgrep
+      fd
+      coreutils
+      gnugrep
+      gnused
+      gawk
+      findutils
+      which
+      tree
+      curl
+      wget
+      jq
+      less
+      # Shells
+      zsh
+      # Nix is essential for nix run
+      nix
+    ];
+  };
+in
+pkgs.runCommand "claudebox"
+  {
+    buildInputs = [ pkgs.makeWrapper ];
+    meta = with pkgs.lib; {
+      description = "Sandboxed environment for Claude Code";
+      homepage = "https://github.com/numtide/nix-ai-tools/tree/main/packages/claudebox";
+      sourceProvenance = with sourceTypes; [ fromSource ];
+      platforms = platforms.linux;
+    };
+  }
+  ''
+    mkdir -p $out/bin $out/share/claudebox $out/libexec/claudebox
+
+    # Install helper scripts
+    cp ${./claudebox.sh} $out/bin/claudebox
+    chmod +x $out/bin/claudebox
+
+    # Install command-viewer script
+    cp ${./command-viewer.js} $out/libexec/claudebox/command-viewer.js
+
+    # Install wrapper script
+    cp ${./command-viewer-wrapper.sh} $out/libexec/claudebox/command-viewer-wrapper.sh
+    chmod +x $out/libexec/claudebox/command-viewer-wrapper.sh
+
+    # Create the real command-viewer executable
+    makeWrapper ${pkgs.nodejs}/bin/node $out/libexec/claudebox/command-viewer-real \
+      --add-flags $out/libexec/claudebox/command-viewer.js
+
+    # Create wrapper that logs the command-viewer execution
+    makeWrapper $out/libexec/claudebox/command-viewer-wrapper.sh $out/libexec/claudebox/command-viewer \
+      --set COMMAND_VIEWER_REAL $out/libexec/claudebox/command-viewer-real
+
+    # Patch shebang
+    patchShebangs $out/bin/claudebox
+
+    # Create claude wrapper that references the original
+    makeWrapper ${perSystem.self.claude-code}/bin/claude $out/libexec/claudebox/claude \
+      --set NODE_OPTIONS "--require=${./command-logger.js}" \
+      --inherit-argv0
+
+    # Wrap claudebox start script
+    wrapProgram $out/bin/claudebox \
+      --prefix PATH : ${
+        pkgs.lib.makeBinPath [
+          pkgs.bashInteractive
+          pkgs.bubblewrap
+          pkgs.tmux
+          claudeTools
+        ]
+      } \
+      --prefix PATH : $out/libexec/claudebox
+  ''
+</file>
+
+<file path="packages/claudebox/README.md">
+# claudebox - responsible YOLO
+
+Open your project in a lightweight sandbox, and avoid unwanted surprises.
+
+The project shadows your $HOME, so no credentials are accessible (except
+~/.claude).
+The project parent folder is mounted read-only so it's possible to access
+other dependencies.
+
+We also patch Claude to monitor all the executed commands in a tmux side-pane.
+
+![Demo](https://github.com/numtide/nix-ai-tools/releases/download/assets/claudebox-demo.svg)
+
+## Usage
+
+```bash
+claudebox [OPTIONS]
+```
+
+### Options
+
+- `--no-monitor` - Skip tmux monitoring pane (run Claude directly in current terminal)
+- `--split-direction horizontal|vertical` - Set tmux split direction (default: `horizontal`)
+- `--no-tmux-config` - Don't load user tmux configuration (use default tmux settings)
+- `-h, --help` - Show help message
+
+### Examples
+
+```bash
+# Default: run with users tmux config and enable monitoring
+claudebox
+
+# Vertical split
+claudebox --split-direction vertical
+
+# Use default tmux settings (ignore user config)
+claudebox --no-tmux-config
+
+# Run without monitoring pane, this can run outside of tmux
+claudebox --no-monitor
+```
+
+### Layout
+
+Opens Claude Code with:
+
+- Left pane (horizontal) / Top pane (vertical): Claude interface
+- Right pane (horizontal) / Bottom pane (vertical): Live command log
+
+When the layout is not explicitly set, the application adapts to the terminal dimensions.
+For very wide terminals, the interface splits vertically: Claude on the left, live command log on the right.
+For narrower terminals, the layout adjusts accordingly (stacked panes).
+
+### Behavior
+
+- **Default**: Opens tmux with two panels, once for Claude interface and one for live command log.
+- **With `--no-monitor`**: Runs Claude directly, without `tmux`
+
+## What it does
+
+- Lightweight sandbox using bubblewrap
+- Intercepts all commands via Node.js instrumentation
+- Shows commands in real-time in tmux
+- Supports custom split direction (horizontal/vertical)
+- Loads user tmux configuration by default (can be disabled with `--no-tmux-config`)
+- Displays commands in real time in tmux and stores them in a log file under `/tmp`.
+- Disables telemetry and auto-updates
+- Uses `--dangerously-skip-permissions` (safe in sandbox)
+
+## Note
+
+Not a security boundary - designed for transparency, not isolation.
+
+## Future ideas
+
+- direnv reload integration
+- git worktree support
+</file>
+
+<file path="packages/code/default.nix">
+{ pkgs, ... }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/code/package.nix">
+{
+  lib,
+  stdenv,
+  fetchFromGitHub,
+  installShellFiles,
+  rustPlatform,
+  pkg-config,
+  openssl,
+  installShellCompletions ? stdenv.buildPlatform.canExecute stdenv.hostPlatform,
+}:
+rustPlatform.buildRustPackage (finalAttrs: {
+  pname = "code";
+  version = "0.5.15";
+
+  src = fetchFromGitHub {
+    owner = "just-every";
+    repo = "code";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-PFXhQG7IFmVcWGwVyyYJoJGtNsJZlqBd1NhyDmt2Zcg=";
+  };
+
+  sourceRoot = "${finalAttrs.src.name}/code-rs";
+
+  cargoHash = "sha256-7PEErJTpcDA2dM8RAJhpYvlWExO3oTnY2GGT2s1MXj0=";
+
+  cargoBuildFlags = [
+    "--bin"
+    "code"
+    "--bin"
+    "code-tui"
+    "--bin"
+    "code-exec"
+  ];
+
+  nativeBuildInputs = [
+    installShellFiles
+    pkg-config
+  ];
+
+  buildInputs = [ openssl ];
+
+  preBuild = ''
+    # Remove LTO to speed up builds
+    substituteInPlace Cargo.toml \
+      --replace-fail 'lto = "fat"' 'lto = false'
+  '';
+
+  doCheck = false;
+
+  postInstall = lib.optionalString installShellCompletions ''
+    installShellCompletion --cmd code \
+      --bash <($out/bin/code completion bash) \
+      --fish <($out/bin/code completion fish) \
+      --zsh <($out/bin/code completion zsh)
+  '';
+
+  doInstallCheck = true;
+
+  meta = {
+    description = "Fork of codex. Orchestrate agents from OpenAI, Claude, Gemini or any provider.";
+    homepage = "https://github.com/just-every/code/";
+    changelog = "https://github.com/just-every/code/releases/tag/v${finalAttrs.version}";
+    license = lib.licenses.asl20;
+    mainProgram = "code";
+    sourceProvenance = with lib.sourceTypes; [ fromSource ];
+    platforms = lib.platforms.unix;
+  };
+})
+</file>
+
+<file path="packages/coderabbit-cli/default.nix">
+{ pkgs, ... }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/coderabbit-cli/hashes.json">
+{
+  "version": "0.3.4",
+  "hashes": {
+    "x86_64-linux": "sha256-pppu5Ej5ZbNqSWtO9zqcvYeYIKLZPGEyOfMY9mnVIEs=",
+    "aarch64-linux": "sha256-tJc1BQ/gr9e8o80RA66h2D9av5daPjB97BWA4teOmfA=",
+    "x86_64-darwin": "sha256-ivxgbTAX6RAjvl275cWgg8crwCkZV5kijldtEhHzkqw=",
+    "aarch64-darwin": "sha256-6D8Lh+vLxH6vK9ebVMgaZm6iATSO23VcdXQ/yieoXE8="
+  }
+}
+</file>
+
+<file path="packages/coderabbit-cli/package.nix">
+{
+  lib,
+  stdenv,
+  fetchurl,
+  unzip,
+  autoPatchelfHook,
+}:
+
+let
+  versionData = builtins.fromJSON (builtins.readFile ./hashes.json);
+  inherit (versionData) version hashes;
+
+  platformMap = {
+    x86_64-linux = "linux-x64";
+    aarch64-linux = "linux-arm64";
+    x86_64-darwin = "darwin-x64";
+    aarch64-darwin = "darwin-arm64";
+  };
+
+  platform = stdenv.hostPlatform.system;
+  platformSuffix = platformMap.${platform} or (throw "Unsupported system: ${platform}");
+in
+stdenv.mkDerivation rec {
+  pname = "coderabbit-cli";
+  inherit version;
+
+  src = fetchurl {
+    url = "https://cli.coderabbit.ai/releases/${version}/coderabbit-${platformSuffix}.zip";
+    hash = hashes.${platform};
+  };
+
+  nativeBuildInputs = [ unzip ] ++ lib.optionals stdenv.isLinux [ autoPatchelfHook ];
+
+  unpackPhase = ''
+    unzip $src
+  '';
+
+  dontStrip = true; # to no mess with the bun runtime
+
+  installPhase = ''
+    runHook preInstall
+
+    install -Dm755 coderabbit $out/bin/coderabbit
+    ln -s $out/bin/coderabbit $out/bin/cr
+
+    runHook postInstall
+  '';
+
+  meta = with lib; {
+    description = "AI-powered code review CLI tool";
+    homepage = "https://coderabbit.ai";
+    license = licenses.unfree;
+    sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+      "x86_64-darwin"
+      "aarch64-darwin"
+    ];
+    mainProgram = "coderabbit";
+  };
+}
+</file>
+
+<file path="packages/coderabbit-cli/update.py">
+#!/usr/bin/env nix
+#! nix shell --inputs-from .# nixpkgs#python3 --command python3
+
+"""Update script for coderabbit-cli package."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts"))
+
+from updater import (
+    calculate_platform_hashes,
+    fetch_text,
+    load_hashes,
+    save_hashes,
+    should_update,
+)
+
+HASHES_FILE = Path(__file__).parent / "hashes.json"
+
+PLATFORMS = {
+    "x86_64-linux": "linux-x64",
+    "aarch64-linux": "linux-arm64",
+    "x86_64-darwin": "darwin-x64",
+    "aarch64-darwin": "darwin-arm64",
+}
+
+
+def fetch_version() -> str:
+    """Fetch the latest version from CodeRabbit's VERSION endpoint."""
+    return fetch_text("https://cli.coderabbit.ai/releases/latest/VERSION").strip()
+
+
+def main() -> None:
+    """Update the coderabbit-cli package."""
+    data = load_hashes(HASHES_FILE)
+    current = data["version"]
+    latest = fetch_version()
+
+    print(f"Current: {current}, Latest: {latest}")
+
+    if not should_update(current, latest):
+        print("Already up to date")
+        return
+
+    url_template = (
+        f"https://cli.coderabbit.ai/releases/{latest}/coderabbit-{{platform}}.zip"
+    )
+    hashes = calculate_platform_hashes(url_template, PLATFORMS)
+
+    save_hashes(HASHES_FILE, {"version": latest, "hashes": hashes})
+    print(f"Updated to {latest}")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path="packages/codex/default.nix">
+{ pkgs, ... }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/codex/hashes.json">
+{
+  "version": "0.63.0",
+  "hash": "sha256-CWISGlSpS0A2yuXNC11L+5iT5Z9heHqkcIGQDJoUWFE=",
+  "cargoHash": "sha256-S6KCJ/b2fY8ydCoR+BfhEV4bbcgwQ6V0xHA9Mbl87jo="
+}
+</file>
+
+<file path="packages/codex/package.nix">
+{
+  lib,
+  stdenv,
+  fetchFromGitHub,
+  installShellFiles,
+  rustPlatform,
+  pkg-config,
+  openssl,
+  versionCheckHook,
+  installShellCompletions ? stdenv.buildPlatform.canExecute stdenv.hostPlatform,
+}:
+
+let
+  versionData = builtins.fromJSON (builtins.readFile ./hashes.json);
+  inherit (versionData) version hash cargoHash;
+in
+rustPlatform.buildRustPackage {
+  pname = "codex";
+  inherit version cargoHash;
+
+  src = fetchFromGitHub {
+    owner = "openai";
+    repo = "codex";
+    tag = "rust-v${version}";
+    inherit hash;
+  };
+
+  sourceRoot = "source/codex-rs";
+
+  cargoBuildFlags = [
+    "--package"
+    "codex-cli"
+  ];
+
+  nativeBuildInputs = [
+    installShellFiles
+    pkg-config
+  ];
+
+  buildInputs = [ openssl ];
+
+  preBuild = ''
+    # Remove LTO to speed up builds
+    substituteInPlace Cargo.toml \
+      --replace-fail 'lto = "fat"' 'lto = false'
+  '';
+
+  doCheck = false;
+
+  postInstall = lib.optionalString installShellCompletions ''
+    installShellCompletion --cmd codex \
+      --bash <($out/bin/codex completion bash) \
+      --fish <($out/bin/codex completion fish) \
+      --zsh <($out/bin/codex completion zsh)
+  '';
+
+  doInstallCheck = true;
+  nativeInstallCheckInputs = [ versionCheckHook ];
+
+  meta = {
+    description = "OpenAI Codex CLI - a coding agent that runs locally on your computer";
+    homepage = "https://github.com/openai/codex";
+    changelog = "https://github.com/openai/codex/releases/tag/rust-v${version}";
+    sourceProvenance = with lib.sourceTypes; [ fromSource ];
+    license = lib.licenses.asl20;
+    mainProgram = "codex";
+    platforms = lib.platforms.unix;
+  };
+}
+</file>
+
+<file path="packages/codex/update.py">
+#!/usr/bin/env nix
+#! nix shell --inputs-from .# nixpkgs#python3 --command python3
+
+"""Update script for codex package."""
+
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts"))
+
+from updater import (
+    calculate_dependency_hash,
+    calculate_url_hash,
+    fetch_github_latest_release,
+    load_hashes,
+    save_hashes,
+    should_update,
+)
+from updater.hash import DUMMY_SHA256_HASH
+from updater.nix import NixCommandError
+
+HASHES_FILE = Path(__file__).parent / "hashes.json"
+
+
+def fetch_version() -> str:
+    """Fetch latest codex version from GitHub releases."""
+    tag = fetch_github_latest_release("openai", "codex")
+    match = re.match(r"^rust-v(.+)$", tag)
+    if not match:
+        msg = f"Unexpected tag format: {tag!r}, expected 'rust-v<version>'"
+        raise ValueError(msg)
+    return match.group(1)
+
+
+def main() -> None:
+    """Update the codex package."""
+    data = load_hashes(HASHES_FILE)
+    current = data["version"]
+    latest = fetch_version()
+
+    print(f"Current: {current}, Latest: {latest}")
+
+    if not should_update(current, latest):
+        print("Already up to date")
+        return
+
+    tag = f"rust-v{latest}"
+    url = f"https://github.com/openai/codex/archive/refs/tags/{tag}.tar.gz"
+
+    print("Calculating source hash...")
+    source_hash = calculate_url_hash(url, unpack=True)
+
+    data = {
+        "version": latest,
+        "hash": source_hash,
+        "cargoHash": DUMMY_SHA256_HASH,
+    }
+    save_hashes(HASHES_FILE, data)
+
+    try:
+        cargo_hash = calculate_dependency_hash(
+            ".#codex", "cargoHash", HASHES_FILE, data
+        )
+        data["cargoHash"] = cargo_hash
+        save_hashes(HASHES_FILE, data)
+    except (ValueError, NixCommandError) as e:
+        print(f"Error: {e}")
+        return
+
+    print(f"Updated to {latest}")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path="packages/codex-acp/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/codex-acp/package.nix">
+{
+  lib,
+  fetchFromGitHub,
+  rustPlatform,
+  pkg-config,
+  openssl,
+}:
+rustPlatform.buildRustPackage rec {
+  pname = "codex-acp";
+  version = "0.5.2";
+
+  src = fetchFromGitHub {
+    owner = "zed-industries";
+    repo = "codex-acp";
+    rev = "v${version}";
+    hash = "sha256-ZR/yTyZCnFTWSr89XJ0gfSPcsw9bYBNKyr9xE798Mh8=";
+  };
+
+  cargoHash = "sha256-d72ZpklIKBYEL8N165rDTCL/VN8eIbddt4Hf7+fz9ZM=";
+
+  nativeBuildInputs = [
+    pkg-config
+  ];
+
+  buildInputs = [
+    openssl
+  ];
+
+  doCheck = false;
+
+  meta = with lib; {
+    description = "An ACP-compatible coding agent powered by Codex";
+    homepage = "https://github.com/zed-industries/codex-acp";
+    changelog = "https://github.com/zed-industries/codex-acp/releases/tag/v${version}";
+    license = licenses.asl20;
+    maintainers = with maintainers; [ ];
+    platforms = platforms.unix;
+    sourceProvenance = with sourceTypes; [ fromSource ];
+    mainProgram = "codex-acp";
+  };
+}
+</file>
+
+<file path="packages/codex-acp/README.md">
+# codex-acp
+
+An ACP-compatible (Agent Communication Protocol) coding agent powered by Codex. This package provides a version of codex-acp built for NixOS that can be used with editors like Zed.
+
+## What is ACP?
+
+ACP (Agent Communication Protocol) is a protocol that allows editors and IDEs to communicate with AI coding agents. codex-acp implements this protocol, making it compatible with editors that support ACP, such as Zed.
+
+## Installation
+
+### Build and Install
+
+```bash
+# Build the package
+nix build github:numtide/nix-ai-tools#codex-acp
+
+# Or add to your system configuration
+{
+  inputs.nix-ai-tools.url = "github:numtide/nix-ai-tools";
+
+  environment.systemPackages = [
+    inputs.nix-ai-tools.packages.${pkgs.system}.codex-acp
+  ];
+}
+```
+
+### Try Without Installing
+
+```bash
+nix run github:numtide/nix-ai-tools#codex-acp -- --help
+```
+
+## Usage with Zed Editor
+
+Zed editor automatically downloads codex-acp and places it under `~/.local/share/zed/external_agents/codex/`. However, on NixOS, the downloaded binary won't work because it's dynamically linked and expects libraries in standard locations.
+
+### Using codex-acp from this Repository with Zed
+
+To use the NixOS-compatible version of codex-acp with Zed:
+
+1. Install the package to your profile:
+
+   ```bash
+   nix profile install github:numtide/nix-ai-tools#codex-acp
+   ```
+
+1. Replace Zed's version with a symlink to the installed binary:
+
+   ```bash
+   # First, check which version Zed is using
+   ls ~/.local/share/zed/external_agents/codex/
+
+   # Then create the symlink (replace VERSION with the version from above)
+   ln -sf $(which codex-acp) ~/.local/share/zed/external_agents/codex/VERSION/codex-acp
+   ```
+
+1. Restart Zed if it's running.
+
+## Updating
+
+When Zed updates its codex-acp version or when this package is updated:
+
+1. Check the new version directory in `~/.local/share/zed/external_agents/codex/`
+1. Update the package: `nix profile upgrade '.*codex-acp.*'`
+1. Update the symlink to point to the new version directory
+
+## Troubleshooting
+
+### Zed doesn't recognize codex-acp
+
+- Verify the symlink is correct: `ls -l ~/.local/share/zed/external_agents/codex/*/codex-acp`
+- Make sure the binary is executable: `chmod +x ~/.local/share/zed/external_agents/codex/*/codex-acp`
+- Check Zed's logs for any error messages
+
+### Version mismatch
+
+If you see version-related errors:
+
+- Check which version Zed expects: `ls ~/.local/share/zed/external_agents/codex/`
+- Verify this package version matches or is compatible
+- The current package version is listed in `package.nix`
+
+## Links
+
+- [codex-acp GitHub Repository](https://github.com/zed-industries/codex-acp) - Main project repository with protocol implementation
+- [Zed Editor](https://zed.dev/)
+- [Agent Communication Protocol Specification](https://github.com/zed-industries/acp) - ACP protocol specification
+
+## Building from Source
+
+This package is built from source using Rust. See `package.nix` for the full build configuration.
+</file>
+
+<file path="packages/copilot-cli/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/copilot-cli/package.nix">
+{
+  lib,
+  buildNpmPackage,
+  fetchurl,
+  nodejs,
+}:
+
+buildNpmPackage (finalAttrs: {
+  pname = "copilot-cli";
+  version = "0.0.365";
+
+  src = fetchurl {
+    url = "https://registry.npmjs.org/@github/copilot/-/copilot-${finalAttrs.version}.tgz";
+    hash = "sha256-T1dbgFGbhjZG2AXpPodOTiFEBuD5YhzmimD14NY87KU=";
+  };
+
+  # Dependencies are bundled in the tarball
+  npmDepsHash = "sha256-JhXoiLrG/CDNlgwSnhUG1wgLjnVmBKgz0twMx5wVbEE=";
+  forceEmptyCache = true;
+
+  dontNpmBuild = true;
+
+  postPatch = ''
+    # Create minimal package-lock.json for buildNpmPackage
+    cat > package-lock.json << 'EOF'
+    {
+      "name": "@github/copilot",
+      "lockfileVersion": 3,
+      "requires": true,
+      "packages": {}
+    }
+    EOF
+  '';
+
+  installPhase = ''
+    runHook preInstall
+
+    mkdir -p $out/lib/${finalAttrs.pname}
+    cp -r . $out/lib/${finalAttrs.pname}
+
+    mkdir -p $out/bin
+    makeWrapper ${nodejs}/bin/node $out/bin/copilot \
+      --add-flags "$out/lib/${finalAttrs.pname}/index.js"
+
+    runHook postInstall
+  '';
+
+  meta = {
+    description = "GitHub Copilot CLI brings the power of Copilot coding agent directly to your terminal.";
+    homepage = "https://github.com/github/copilot-cli";
+    license = lib.licenses.unfree;
+    sourceProvenance = with lib.sourceTypes; [ binaryBytecode ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+      "x86_64-darwin"
+      "aarch64-darwin"
+    ];
+    mainProgram = "copilot";
+  };
+})
+</file>
+
+<file path="packages/crush/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/crush/hashes.json">
+{
+  "version": "0.20.1",
+  "hash": "sha256-SfuMX6ZiOFwi9dx1ZAM3uIKCjl52X93JzQa71q6uXAY=",
+  "vendorHash": "sha256-mlX961xljS+KcP+ReQsP6N1VK6blG0yLpRVIvXJAQBw="
+}
+</file>
+
+<file path="packages/crush/package.nix">
+{
+  lib,
+  buildGo125Module,
+  fetchFromGitHub,
+  installShellFiles,
+}:
+
+let
+  versionData = builtins.fromJSON (builtins.readFile ./hashes.json);
+  inherit (versionData) version hash vendorHash;
+in
+buildGo125Module {
+  pname = "crush";
+  inherit version vendorHash;
+
+  src = fetchFromGitHub {
+    owner = "charmbracelet";
+    repo = "crush";
+    rev = "v${version}";
+    inherit hash;
+  };
+
+  nativeBuildInputs = [ installShellFiles ];
+
+  # Tests require config files that aren't available in the build environment
+  doCheck = false;
+
+  ldflags = [
+    "-s"
+    "-w"
+    "-X=github.com/charmbracelet/crush/internal/version.Version=${version}"
+  ];
+
+  postInstall = ''
+    installShellCompletion --cmd crush \
+      --bash <($out/bin/crush completion bash) \
+      --fish <($out/bin/crush completion fish) \
+      --zsh <($out/bin/crush completion zsh)
+  '';
+
+  meta = with lib; {
+    description = "The glamourous AI coding agent for your favourite terminal";
+    homepage = "https://github.com/charmbracelet/crush";
+    license = lib.licenses.mit;
+    sourceProvenance = with lib.sourceTypes; [ fromSource ];
+    maintainers = with lib.maintainers; [ zimbatm ];
+    mainProgram = "crush";
+  };
+}
+</file>
+
+<file path="packages/crush/update.py">
+#!/usr/bin/env nix
+#! nix shell --inputs-from .# nixpkgs#python3 --command python3
+
+"""Update script for crush package."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts"))
+
+from updater import (
+    calculate_dependency_hash,
+    calculate_url_hash,
+    fetch_github_latest_release,
+    load_hashes,
+    save_hashes,
+    should_update,
+)
+from updater.hash import DUMMY_SHA256_HASH
+from updater.nix import NixCommandError
+
+HASHES_FILE = Path(__file__).parent / "hashes.json"
+
+
+def main() -> None:
+    """Update the crush package."""
+    data = load_hashes(HASHES_FILE)
+    current = data["version"]
+    latest = fetch_github_latest_release("charmbracelet", "crush")
+
+    print(f"Current: {current}, Latest: {latest}")
+
+    if not should_update(current, latest):
+        print("Already up to date")
+        return
+
+    url = f"https://github.com/charmbracelet/crush/archive/refs/tags/v{latest}.tar.gz"
+
+    print("Calculating source hash...")
+    source_hash = calculate_url_hash(url, unpack=True)
+
+    data = {
+        "version": latest,
+        "hash": source_hash,
+        "vendorHash": DUMMY_SHA256_HASH,
+    }
+    save_hashes(HASHES_FILE, data)
+
+    try:
+        vendor_hash = calculate_dependency_hash(
+            ".#crush", "vendorHash", HASHES_FILE, data
+        )
+        data["vendorHash"] = vendor_hash
+        save_hashes(HASHES_FILE, data)
+    except (ValueError, NixCommandError) as e:
+        print(f"Error: {e}")
+        return
+
+    print(f"Updated to {latest}")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path="packages/cursor-agent/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/cursor-agent/hashes.json">
+{
+  "version": "2025.11.25-d5b3271",
+  "hashes": {
+    "x86_64-linux": "sha256-oWYGMIlp7d0cpS7iQxbj62XdfhXnztTqlu1yFmhVKVU=",
+    "aarch64-linux": "sha256-Cqoc+42LbrKTQv1YEQeX8Vfoj7KosUOWsdVTf6whxw4=",
+    "x86_64-darwin": "sha256-PRxUE0AhEe/5EpXahWx5WW68uUkncwHGxG5eTjFxwyk=",
+    "aarch64-darwin": "sha256-IOb37qUv9R/ZfH5ooThZmFbWxl592Zv8F7bAifsWvjk="
+  }
+}
+</file>
+
+<file path="packages/cursor-agent/package.nix">
+{
+  lib,
+  stdenv,
+  fetchurl,
+  makeWrapper,
+  autoPatchelfHook,
+}:
+
+let
+  pname = "cursor-agent";
+  versionData = builtins.fromJSON (builtins.readFile ./hashes.json);
+  inherit (versionData) version hashes;
+
+  platformMap = {
+    x86_64-linux = "linux/x64";
+    aarch64-linux = "linux/arm64";
+    x86_64-darwin = "darwin/x64";
+    aarch64-darwin = "darwin/arm64";
+  };
+
+  platform = stdenv.hostPlatform.system;
+  platformPath = platformMap.${platform} or (throw "Unsupported system: ${platform}");
+
+  src = fetchurl {
+    url = "https://downloads.cursor.com/lab/${version}/${platformPath}/agent-cli-package.tar.gz";
+    hash = hashes.${platform};
+  };
+in
+stdenv.mkDerivation rec {
+  inherit pname version src;
+
+  nativeBuildInputs = [
+    makeWrapper
+  ]
+  ++ lib.optionals stdenv.isLinux [
+    autoPatchelfHook
+  ];
+
+  buildInputs = lib.optionals stdenv.isLinux [
+    stdenv.cc.cc.lib
+  ];
+
+  unpackPhase = ''
+    runHook preUnpack
+    tar -xzf $src
+    runHook postUnpack
+  '';
+
+  installPhase = ''
+    runHook preInstall
+
+    # Copy the dist-package contents
+    mkdir -p $out
+    cp -r dist-package/* $out/
+
+    # Ensure binaries are executable
+    chmod +x $out/cursor-agent
+    chmod +x $out/node
+    chmod +x $out/rg
+
+    # Create a wrapper in bin directory
+    mkdir -p $out/bin
+    makeWrapper $out/cursor-agent $out/bin/cursor-agent \
+      --prefix PATH : $out
+
+    runHook postInstall
+  '';
+
+  meta = with lib; {
+    description = "Cursor Agent - CLI tool for Cursor AI code editor";
+    homepage = "https://cursor.com/";
+    license = licenses.unfree;
+    sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
+    maintainers = with maintainers; [ ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+      "x86_64-darwin"
+      "aarch64-darwin"
+    ];
+    mainProgram = "cursor-agent";
+  };
+}
+</file>
+
+<file path="packages/cursor-agent/update.py">
+#!/usr/bin/env nix
+#! nix shell --inputs-from .# nixpkgs#python3 --command python3
+
+"""Update script for cursor-agent package."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts"))
+
+from updater import (
+    calculate_platform_hashes,
+    fetch_version_from_text,
+    load_hashes,
+    save_hashes,
+    should_update,
+)
+
+HASHES_FILE = Path(__file__).parent / "hashes.json"
+
+PLATFORMS = {
+    "x86_64-linux": "linux/x64",
+    "aarch64-linux": "linux/arm64",
+    "x86_64-darwin": "darwin/x64",
+    "aarch64-darwin": "darwin/arm64",
+}
+
+VERSION_URL = "https://cursor.com/install"
+VERSION_PATTERN = r"downloads\.cursor\.com/lab/([0-9]{4}\.[0-9]{2}\.[0-9]{2}-[a-f0-9]+)"
+
+
+def main() -> None:
+    """Update the cursor-agent package."""
+    data = load_hashes(HASHES_FILE)
+    current = data["version"]
+    latest = fetch_version_from_text(VERSION_URL, VERSION_PATTERN)
+
+    print(f"Current: {current}, Latest: {latest}")
+
+    if not should_update(current, latest):
+        print("Already up to date")
+        return
+
+    url_template = f"https://downloads.cursor.com/lab/{latest}/{{platform}}/agent-cli-package.tar.gz"
+    hashes = calculate_platform_hashes(url_template, PLATFORMS)
+
+    save_hashes(HASHES_FILE, {"version": latest, "hashes": hashes})
+    print(f"Updated to {latest}")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path="packages/darwinOpenptyHook/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/darwinOpenptyHook/package.nix">
+{
+  lib,
+  makeSetupHook,
+  writeText,
+}:
+
+let
+  header = writeText "darwin-openpty-shim.h" ''
+    #ifndef DARWIN_OPENPTY_SHIM_H
+    #define DARWIN_OPENPTY_SHIM_H
+
+    /*
+     * https://github.com/NixOS/nixpkgs/issues/457238
+     *
+     * macOS node-gyp builds sometimes see src/util.h from Node.js instead of
+     * the SDK's util.h. That header does not declare openpty(3)/forkpty(3),
+     * which causes node-pty (and other consumers) to fail to build. Including
+     * this shim restores the missing declarations without depending on the
+     * system header lookup.
+     */
+    #include <sys/types.h>
+
+    struct termios;
+    struct winsize;
+
+    #ifdef __cplusplus
+    extern "C" {
+    #endif
+
+    int openpty(int *, int *, char *, struct termios *, struct winsize *);
+    pid_t forkpty(int *, char *, const struct termios *, const struct winsize *);
+
+    #ifdef __cplusplus
+    }
+    #endif
+
+    #endif /* DARWIN_OPENPTY_SHIM_H */
+  '';
+
+  hookScript = writeText "darwin-openpty-hook.sh" ''
+    # shellcheck shell=bash
+    if [ -z "''${darwinOpenptyHookApplied-}" ]; then
+      export NIX_CFLAGS_COMPILE="''${NIX_CFLAGS_COMPILE-} -include ${header}"
+      darwinOpenptyHookApplied=1
+    fi
+  '';
+in
+makeSetupHook {
+  name = "darwin-openpty-hook";
+  meta = {
+    description = "Setup hook that injects openpty/forkpty prototypes on Darwin";
+    platforms = lib.platforms.darwin;
+  };
+  passthru = {
+    hideFromDocs = true;
+  };
+} hookScript
+</file>
+
+<file path="packages/droid/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/droid/hashes.json">
+{
+  "version": "0.28.0",
+  "droid": {
+    "aarch64-darwin": "sha256-LWOJiyUPc5OV3JSWYxVnhJ5Sn/z5cpsuzuGImM+CMX4=",
+    "x86_64-linux": "sha256-ILsbCxrkw0bfyXya1IctLL/ZXsn1Vcj5cosVjty+Dog=",
+    "aarch64-linux": "sha256-utLzzAFpV4BcUxs4GBjXu0fadRP06hmKUzwdlRIgBio="
+  },
+  "ripgrep": {
+    "x86_64-linux": "sha256-viR2yXY0K5IWYRtKhMG8LsZIjsXHkeoBmhMnJ2RO8Zw=",
+    "aarch64-linux": "sha256-Js5szrF6xxDuclPEnqglxhjU+eSaE11StO3OM2xA9iA=",
+    "aarch64-darwin": "sha256-Jz6MZQpCvuwShJEOGCW2Gj5698DOH87BN/4dbMcd77c="
+  }
+}
+</file>
+
+<file path="packages/droid/package.nix">
+{
+  lib,
+  stdenv,
+  fetchurl,
+  makeWrapper,
+  autoPatchelfHook,
+  gcc-unwrapped,
+}:
+
+let
+  versionData = builtins.fromJSON (builtins.readFile ./hashes.json);
+  inherit (versionData) version;
+
+  platformMap = {
+    x86_64-linux = "linux/x64";
+    aarch64-linux = "linux/arm64";
+    aarch64-darwin = "darwin/arm64";
+  };
+
+  platform = stdenv.hostPlatform.system;
+  platformPath = platformMap.${platform} or (throw "Unsupported system: ${platform}");
+in
+stdenv.mkDerivation {
+  pname = "droid";
+  inherit version;
+
+  src = fetchurl {
+    url = "https://downloads.factory.ai/factory-cli/releases/${version}/${platformPath}/droid";
+    hash = versionData.droid.${platform};
+  };
+
+  rgSrc = fetchurl {
+    url = "https://downloads.factory.ai/ripgrep/${platformPath}/rg";
+    hash = versionData.ripgrep.${platform};
+  };
+
+  nativeBuildInputs = [
+    makeWrapper
+  ]
+  ++ lib.optionals stdenv.isLinux [
+    autoPatchelfHook
+  ];
+
+  buildInputs = lib.optionals stdenv.isLinux [
+    gcc-unwrapped.lib
+  ];
+
+  dontUnpack = true;
+  dontStrip = true;
+
+  installPhase = ''
+    runHook preInstall
+
+    mkdir -p $out/bin
+    mkdir -p $out/lib/factory
+
+    # Install the main droid binary
+    install -Dm755 $src $out/bin/droid
+
+    # Install ripgrep for code search functionality
+    install -Dm755 $rgSrc $out/lib/factory/rg
+
+    # Wrap droid to ensure ripgrep is in PATH
+    wrapProgram $out/bin/droid \
+      --prefix PATH : $out/lib/factory
+
+    runHook postInstall
+  '';
+
+  meta = with lib; {
+    description = "Factory AI's Droid - AI-powered development agent for your terminal";
+    homepage = "https://factory.ai";
+    downloadPage = "https://factory.ai/product/ide";
+    license = licenses.unfree;
+    sourceProvenance = with sourceTypes; [ binaryNativeCode ];
+    maintainers = with maintainers; [ ];
+    mainProgram = "droid";
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+      "aarch64-darwin"
+    ];
+  };
+}
+</file>
+
+<file path="packages/droid/update.py">
+#!/usr/bin/env nix
+#! nix shell --inputs-from .# nixpkgs#python3 --command python3
+
+"""Update script for droid package."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts"))
+
+from updater import (
+    calculate_platform_hashes,
+    fetch_version_from_text,
+    load_hashes,
+    save_hashes,
+    should_update,
+)
+
+HASHES_FILE = Path(__file__).parent / "hashes.json"
+
+PLATFORMS = {
+    "x86_64-linux": "linux/x64",
+    "aarch64-linux": "linux/arm64",
+    "aarch64-darwin": "darwin/arm64",
+}
+
+VERSION_URL = "https://app.factory.ai/cli"
+VERSION_PATTERN = r'VER="([^"]+)"'
+
+
+def main() -> None:
+    """Update the droid package."""
+    data = load_hashes(HASHES_FILE)
+    current = data["version"]
+    latest = fetch_version_from_text(VERSION_URL, VERSION_PATTERN)
+
+    print(f"Current: {current}, Latest: {latest}")
+
+    if not should_update(current, latest):
+        print("Already up to date")
+        return
+
+    # Droid binaries
+    droid_url_template = (
+        f"https://downloads.factory.ai/factory-cli/releases/{latest}/{{platform}}/droid"
+    )
+    droid_hashes = calculate_platform_hashes(droid_url_template, PLATFORMS)
+
+    # Ripgrep binaries (no version in URL)
+    ripgrep_url_template = "https://downloads.factory.ai/ripgrep/{platform}/rg"
+    ripgrep_hashes = calculate_platform_hashes(ripgrep_url_template, PLATFORMS)
+
+    save_hashes(
+        HASHES_FILE,
+        {"version": latest, "droid": droid_hashes, "ripgrep": ripgrep_hashes},
+    )
+    print(f"Updated to {latest}")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path="packages/eca/default.nix">
+(import ./package.nix)
+</file>
+
+<file path="packages/eca/hashes.json">
+{
+  "version": "0.85.1",
+  "x86_64-linux": "sha256-1SZUN+62mF9KhDF5htIXxIt2mxOSHidUNZzXwrVDEGw=",
+  "aarch64-linux": "sha256-KIkQl0qmldp5QM7HHltZnzsUFvF3QH49H6tqr82LqU0=",
+  "x86_64-darwin": "sha256-hZJ2JP3C8Ot8Bix19VRgFwUiSa+TrTjdZBCr7Jvt7zk=",
+  "aarch64-darwin": "sha256-g28jnVX79bynt8+GmZRf1S+heJ4y/f6nABtzvU7Q6kM=",
+  "jar": "sha256-5hmFTQb00Ex/dcflkL3TiFplUrXphVdYBR/AxicJiBQ="
+}
+</file>
+
+<file path="packages/eca/package.nix">
+{ pkgs }:
+
+let
+  hashes = builtins.fromJSON (builtins.readFile ./hashes.json);
+  version = hashes.version;
+
+  # Function to create native binary derivation for each platform
+  mkNativeBinary =
+    {
+      system,
+      url,
+      hash,
+    }:
+    pkgs.stdenv.mkDerivation {
+      pname = "eca";
+      inherit version;
+
+      src = pkgs.fetchurl {
+        inherit url hash;
+      };
+
+      nativeBuildInputs = [ pkgs.unzip ];
+
+      unpackPhase = ''
+        runHook preUnpack
+        unzip $src
+        runHook postUnpack
+      '';
+
+      dontBuild = true;
+
+      installPhase = ''
+        runHook preInstall
+        mkdir -p $out/bin
+        cp eca $out/bin/eca
+        chmod +x $out/bin/eca
+        runHook postInstall
+      '';
+
+      meta = with pkgs.lib; {
+        description = "Editor Code Assistant (ECA) - AI pair programming capabilities agnostic of editor";
+        homepage = "https://github.com/editor-code-assistant/eca";
+        license = licenses.asl20;
+        sourceProvenance = with sourceTypes; [ binaryNativeCode ];
+        maintainers = with maintainers; [ jojo ];
+        mainProgram = "eca";
+        platforms = [ system ];
+      };
+    };
+
+in
+# Use native binary for all supported platforms
+if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then
+  mkNativeBinary {
+    system = "x86_64-linux";
+    url = "https://github.com/editor-code-assistant/eca/releases/download/${version}/eca-native-linux-amd64.zip";
+    hash = hashes."x86_64-linux";
+  }
+else if pkgs.stdenv.hostPlatform.system == "aarch64-linux" then
+  mkNativeBinary {
+    system = "aarch64-linux";
+    url = "https://github.com/editor-code-assistant/eca/releases/download/${version}/eca-native-linux-aarch64.zip";
+    hash = hashes."aarch64-linux";
+  }
+else if pkgs.stdenv.hostPlatform.system == "x86_64-darwin" then
+  mkNativeBinary {
+    system = "x86_64-darwin";
+    url = "https://github.com/editor-code-assistant/eca/releases/download/${version}/eca-native-macos-amd64.zip";
+    hash = hashes."x86_64-darwin";
+  }
+else if pkgs.stdenv.hostPlatform.system == "aarch64-darwin" then
+  mkNativeBinary {
+    system = "aarch64-darwin";
+    url = "https://github.com/editor-code-assistant/eca/releases/download/${version}/eca-native-macos-aarch64.zip";
+    hash = hashes."aarch64-darwin";
+  }
+else
+  # Fallback to JAR version for unsupported platforms
+  pkgs.stdenv.mkDerivation rec {
+    pname = "eca";
+    inherit version;
+
+    src = pkgs.fetchurl {
+      url = "https://github.com/editor-code-assistant/eca/releases/download/${version}/eca.jar";
+      hash = hashes.jar;
+    };
+
+    nativeBuildInputs = [
+      pkgs.makeWrapper
+    ];
+
+    buildInputs = [
+      pkgs.jre
+    ];
+
+    dontUnpack = true;
+    dontBuild = true;
+
+    installPhase = ''
+      runHook preInstall
+      mkdir -p $out/bin
+      mkdir -p $out/lib
+      cp $src $out/lib/eca.jar
+
+      cat > $out/bin/eca << EOF
+      #!${pkgs.stdenv.shell}
+      export JAVA_HOME="${pkgs.jre}"
+      export PATH="${pkgs.jre}/bin:\$PATH"
+      exec "${pkgs.jre}/bin/java" -jar "$out/lib/eca.jar" "\$@"
+      EOF
+
+      chmod +x $out/bin/eca
+      runHook postInstall
+    '';
+
+    meta = with pkgs.lib; {
+      description = "Editor Code Assistant (ECA) - AI pair programming capabilities agnostic of editor";
+      homepage = "https://github.com/editor-code-assistant/eca";
+      license = licenses.asl20;
+      sourceProvenance = with sourceTypes; [ binaryBytecode ];
+      maintainers = with maintainers; [ jojo ];
+      mainProgram = "eca";
+    };
+  }
+</file>
+
+<file path="packages/eca/update.py">
+#!/usr/bin/env nix
+#! nix shell --inputs-from .# nixpkgs#python3 --command python3
+
+"""Update script for eca package."""
+
+import sys
+from pathlib import Path
+
+# Add scripts directory to path
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts"))
+
+from updater import (
+    calculate_url_hash,
+    fetch_github_latest_release,
+    nix_eval,
+    save_hashes,
+)
+
+HASHES_FILE = Path(__file__).parent / "hashes.json"
+
+PLATFORMS = {
+    "x86_64-linux": "linux-amd64",
+    "aarch64-linux": "linux-aarch64",
+    "x86_64-darwin": "macos-amd64",
+    "aarch64-darwin": "macos-aarch64",
+}
+
+
+def main() -> None:
+    """Update the eca package."""
+    # Get current version
+    current = nix_eval(".#eca.version")
+    latest = fetch_github_latest_release("editor-code-assistant", "eca")
+
+    if current == latest:
+        print("eca is already up-to-date!")
+        return
+
+    print(f"Updating eca from {current} to {latest}")
+
+    hashes: dict[str, str] = {"version": latest}
+
+    for platform, url_arch in PLATFORMS.items():
+        url = f"https://github.com/editor-code-assistant/eca/releases/download/{latest}/eca-native-{url_arch}.zip"
+        print(f"Fetching hash for {platform}...")
+        hashes[platform] = calculate_url_hash(url, unpack=False)
+
+    # Also fetch hash for JAR file
+    jar_url = f"https://github.com/editor-code-assistant/eca/releases/download/{latest}/eca.jar"
+    print("Fetching hash for JAR...")
+    hashes["jar"] = calculate_url_hash(jar_url, unpack=False)
+
+    save_hashes(HASHES_FILE, hashes)
+    print(f"Updated to {latest}")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path="packages/forge/default.nix">
+{
+  pkgs,
+  ...
+}:
+pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/forge/hashes.json">
+{
+  "version": "1.9.0",
+  "hashes": {
+    "x86_64-darwin": "sha256-hWVsD5DimsnvlO18eLWDxjSPRsJK8ZsHxGUVqwyiHqc=",
+    "aarch64-darwin": "sha256-2DgnM0Hp0p8zwUmRetRHjwiqbXFmznlYyWMPB2O5WB0=",
+    "aarch64-linux": "sha256-GHLUJjwIpL15/j2ngD//XJtPt/xWdPrGwF+Ybe+oLEI=",
+    "x86_64-linux": "sha256-lByQJRi2hThusQofbrJt/uLGBBu5QJoWQPTYt3Z4iHw="
+  }
+}
+</file>
+
+<file path="packages/forge/package.nix">
+{
+  lib,
+  stdenv,
+  fetchurl,
+  makeWrapper,
+  autoPatchelfHook,
+  gcc-unwrapped,
+}:
+
+let
+  versionData = builtins.fromJSON (builtins.readFile ./hashes.json);
+  inherit (versionData) version hashes;
+
+  platformMap = {
+    x86_64-linux = "x86_64-unknown-linux-gnu";
+    aarch64-linux = "aarch64-unknown-linux-gnu";
+    x86_64-darwin = "x86_64-apple-darwin";
+    aarch64-darwin = "aarch64-apple-darwin";
+  };
+
+  platform = stdenv.hostPlatform.system;
+  platformTriple = platformMap.${platform} or (throw "Unsupported system: ${platform}");
+in
+stdenv.mkDerivation rec {
+  pname = "forge";
+  inherit version;
+
+  src = fetchurl {
+    url = "https://github.com/antinomyhq/forge/releases/download/v${version}/forge-${platformTriple}";
+    hash = hashes.${platform};
+  };
+
+  nativeBuildInputs = [
+    makeWrapper
+  ]
+  ++ lib.optionals stdenv.isLinux [
+    autoPatchelfHook
+  ];
+
+  buildInputs = lib.optionals stdenv.isLinux [
+    gcc-unwrapped.lib
+  ];
+
+  dontUnpack = true;
+
+  installPhase = ''
+    runHook preInstall
+
+    install -Dm755 $src $out/bin/forge
+
+    runHook postInstall
+  '';
+
+  meta = with lib; {
+    description = "AI-Enhanced Terminal Development Environment - A comprehensive coding agent that integrates AI capabilities with your development environment";
+    homepage = "https://github.com/antinomyhq/forge";
+    changelog = "https://github.com/antinomyhq/forge/releases/tag/v${version}";
+    license = licenses.mit;
+    sourceProvenance = with sourceTypes; [ binaryNativeCode ];
+    maintainers = with maintainers; [ ];
+    mainProgram = "forge";
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+      "x86_64-darwin"
+      "aarch64-darwin"
+    ];
+  };
+}
+</file>
+
+<file path="packages/forge/README.md">
+# Forge Package
+
+This package provides Forge (https://github.com/antinomyhq/forge), an AI-Enhanced Terminal Development Environment.
+
+## Current Implementation
+
+The package uses pre-built binaries from the official GitHub releases. Building from source is currently blocked by upstream dependency issues.
+
+## Source Build Issues
+
+Building from source fails due to a bug in the `rmcp` git dependency from https://github.com/modelcontextprotocol/rust-sdk:
+
+- The rmcp crate specifies `rmcp-macros = { version = "0.1", workspace = true }` which is invalid
+- The `workspace = true` conflicts with the explicit version specification
+- This causes Nix's `replace-workspace-values` script to fail during cargo vendoring
+
+This issue exists in the specific git revision used by forge (3a97917cd7584c4220815194bcb28b648147a3d8) and persists even in newer versions.
+
+## Files
+
+- `package.nix`: Main package definition (uses pre-built binaries)
+- `update.sh`: Update script for new versions
+- `default.nix`: Standard wrapper
+
+## Building
+
+```bash
+nix build .#forge
+```
+
+The package will download and install the appropriate pre-built binary for your platform.
+</file>
+
+<file path="packages/forge/update.py">
+#!/usr/bin/env nix
+#! nix shell --inputs-from .# nixpkgs#python3 --command python3
+
+"""Update script for forge package."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts"))
+
+from updater import (
+    calculate_platform_hashes,
+    fetch_github_latest_release,
+    load_hashes,
+    save_hashes,
+    should_update,
+)
+
+HASHES_FILE = Path(__file__).parent / "hashes.json"
+
+PLATFORMS = {
+    "x86_64-linux": "x86_64-unknown-linux-gnu",
+    "aarch64-linux": "aarch64-unknown-linux-gnu",
+    "x86_64-darwin": "x86_64-apple-darwin",
+    "aarch64-darwin": "aarch64-apple-darwin",
+}
+
+
+def main() -> None:
+    """Update the forge package."""
+    data = load_hashes(HASHES_FILE)
+    current = data["version"]
+    latest = fetch_github_latest_release("antinomyhq", "forge")
+
+    print(f"Current: {current}, Latest: {latest}")
+
+    if not should_update(current, latest):
+        print("Already up to date")
+        return
+
+    url_template = f"https://github.com/antinomyhq/forge/releases/download/v{latest}/forge-{{platform}}"
+    hashes = calculate_platform_hashes(url_template, PLATFORMS)
+
+    save_hashes(HASHES_FILE, {"version": latest, "hashes": hashes})
+    print(f"Updated to {latest}")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path="packages/formatter/default.nix">
+{
+  flake,
+  inputs,
+  pkgs,
+  ...
+}:
+# treefmt with config
+let
+  formatter = inputs.treefmt-nix.lib.mkWrapper pkgs {
+    _file = __curPos.file;
+    imports = [ ./treefmt.nix ];
+  };
+
+  check =
+    pkgs.runCommand "format-check"
+      {
+        nativeBuildInputs = [
+          formatter
+          pkgs.git
+        ];
+      }
+      ''
+        export HOME=$NIX_BUILD_TOP/home
+
+        # keep timestamps so that treefmt is able to detect mtime changes
+        cp --preserve=mode,timestamps -r ${flake} source
+        cd source
+        chmod -R u+w .
+        git init --quiet
+        git add .
+        treefmt --no-cache
+        if ! git diff --exit-code; then
+          echo "-------------------------------"
+          echo "aborting due to above changes ^"
+          exit 1
+        fi
+        touch $out
+      '';
+in
+formatter
+// {
+  passthru = formatter.passthru // {
+    hideFromDocs = true;
+    tests = {
+      check = check;
+    };
+  };
+}
+</file>
+
+<file path="packages/formatter/treefmt.nix">
+{ pkgs, ... }:
+let
+  mypy-check = pkgs.writeShellApplication {
+    name = "mypy-check";
+    runtimeInputs = [
+      pkgs.mypy
+      pkgs.findutils
+    ];
+    text = builtins.readFile ./../../scripts/check.sh;
+  };
+in
+{
+  package = pkgs.treefmt;
+
+  projectRootFile = "flake.lock";
+
+  programs.deadnix.enable = true;
+  programs.nixfmt.enable = true;
+
+  programs.mdformat.enable = true;
+
+  programs.shellcheck.enable = true;
+  programs.shfmt.enable = true;
+
+  programs.taplo.enable = true;
+  programs.yamlfmt.enable = true;
+
+  # Python formatting and linting
+  programs.ruff-format.enable = true;
+  programs.ruff-check.enable = true;
+
+  settings.formatter.deadnix.pipeline = "nix";
+  settings.formatter.deadnix.priority = 1;
+  settings.formatter.nixfmt.pipeline = "nix";
+  settings.formatter.nixfmt.priority = 2;
+
+  settings.formatter.shellcheck.pipeline = "shell";
+  settings.formatter.shellcheck.priority = 1;
+  settings.formatter.shfmt.pipeline = "shell";
+  settings.formatter.shfmt.priority = 2;
+
+  settings.formatter.ruff-check.pipeline = "python";
+  settings.formatter.ruff-check.priority = 1;
+  settings.formatter.ruff-format.pipeline = "python";
+  settings.formatter.ruff-format.priority = 2;
+
+  # Custom mypy check that handles our update.py scripts correctly
+  settings.formatter.mypy-check = {
+    command = "${mypy-check}/bin/mypy-check";
+    includes = [ "*.py" ];
+    pipeline = "python";
+    priority = 3;
+  };
+}
+</file>
+
+<file path="packages/gemini-cli/default.nix">
+{ pkgs }:
+pkgs.callPackage ./package.nix {
+  darwinOpenptyHook = pkgs.callPackage ../darwinOpenptyHook { };
+}
+</file>
+
+<file path="packages/gemini-cli/package.nix">
+{
+  lib,
+  stdenv,
+  buildNpmPackage,
+  fetchFromGitHub,
+  ripgrep,
+  pkg-config,
+  libsecret,
+  darwinOpenptyHook,
+  clang_20,
+  makeBinaryWrapper,
+  xsel,
+}:
+
+buildNpmPackage (finalAttrs: {
+  pname = "gemini-cli";
+  version = "0.18.4";
+
+  src = fetchFromGitHub {
+    owner = "google-gemini";
+    repo = "gemini-cli";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-TSHL3X+p74yFGTNFk9r4r+nnul2etgVdXxy8x9BjsRg=";
+  };
+
+  npmDepsHash = "sha256-2Z6YrmUHlYKRU3pR0ZGwQbBgzNFqakBB6LYZqf66nSs=";
+
+  nativeBuildInputs = [
+    pkg-config
+    makeBinaryWrapper
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    clang_20 # Works around node-addon-api constant expression issue with clang 21+
+    darwinOpenptyHook # Fixes node-pty openpty/forkpty build issue
+  ];
+
+  buildInputs = [
+    libsecret
+  ];
+
+  preConfigure = ''
+    mkdir -p packages/generated
+    echo "export const GIT_COMMIT_INFO = { commitHash: '${finalAttrs.src.rev}' };" > packages/generated/git-commit.ts
+  '';
+
+  installPhase = ''
+    runHook preInstall
+    mkdir -p $out/{bin,share/gemini-cli}
+
+    cp -r node_modules $out/share/gemini-cli/
+
+    rm -f $out/share/gemini-cli/node_modules/@google/gemini-cli
+    rm -f $out/share/gemini-cli/node_modules/@google/gemini-cli-core
+    rm -f $out/share/gemini-cli/node_modules/@google/gemini-cli-a2a-server
+    rm -f $out/share/gemini-cli/node_modules/@google/gemini-cli-test-utils
+    rm -f $out/share/gemini-cli/node_modules/gemini-cli-vscode-ide-companion
+    cp -r packages/cli $out/share/gemini-cli/node_modules/@google/gemini-cli
+    cp -r packages/core $out/share/gemini-cli/node_modules/@google/gemini-cli-core
+    cp -r packages/a2a-server $out/share/gemini-cli/node_modules/@google/gemini-cli-a2a-server
+
+    ln -s $out/share/gemini-cli/node_modules/@google/gemini-cli/dist/index.js $out/bin/gemini
+    chmod +x "$out/bin/gemini"
+
+    ${lib.optionalString stdenv.hostPlatform.isLinux ''
+      wrapProgram $out/bin/gemini \
+        --prefix PATH : ${
+          lib.makeBinPath [
+            xsel
+            ripgrep
+          ]
+        }
+    ''}
+
+    runHook postInstall
+  '';
+
+  meta = {
+    description = "AI agent that brings the power of Gemini directly into your terminal";
+    homepage = "https://github.com/google-gemini/gemini-cli";
+    license = lib.licenses.asl20;
+    sourceProvenance = with lib.sourceTypes; [ fromSource ];
+    platforms = lib.platforms.all;
+    mainProgram = "gemini";
+  };
+})
+</file>
+
+<file path="packages/goose-cli/default.nix">
+{
+  pkgs,
+  ...
+}:
+pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/goose-cli/package.nix">
+{
+  lib,
+  fetchFromGitHub,
+  rustPlatform,
+  pkg-config,
+  openssl,
+  libxcb,
+  dbus,
+}:
+
+rustPlatform.buildRustPackage rec {
+  pname = "goose-cli";
+  version = "1.15.0";
+
+  src = fetchFromGitHub {
+    owner = "block";
+    repo = "goose";
+    rev = "v${version}";
+    hash = "sha256-i9BMq9PPwTGfhSAbDrck+B74g14U+8uYOmpfN5xeyis=";
+  };
+
+  cargoHash = "sha256-V6Vf6YzCNDwMlLFHICianR6f6zz7fEbm7+1Qeel3GDI=";
+
+  nativeBuildInputs = [ pkg-config ];
+
+  buildInputs = [
+    openssl
+    libxcb
+    dbus
+  ];
+
+  # Build only the CLI package
+  cargoBuildFlags = [
+    "--package"
+    "goose-cli"
+  ];
+
+  # Enable tests with proper environment
+  doCheck = true;
+  checkPhase = ''
+    export HOME=$(mktemp -d)
+    export XDG_CONFIG_HOME=$HOME/.config
+    export XDG_DATA_HOME=$HOME/.local/share
+    export XDG_STATE_HOME=$HOME/.local/state
+    export XDG_CACHE_HOME=$HOME/.cache
+    mkdir -p $XDG_CONFIG_HOME $XDG_DATA_HOME $XDG_STATE_HOME $XDG_CACHE_HOME
+
+    # Run tests for goose-cli package only
+    cargo test --package goose-cli --release
+  '';
+
+  meta = with lib; {
+    description = "CLI for Goose - a local, extensible, open source AI agent that automates engineering tasks";
+    homepage = "https://github.com/block/goose";
+    license = licenses.asl20;
+    sourceProvenance = with sourceTypes; [ fromSource ];
+    mainProgram = "goose";
+  };
+}
+</file>
+
+<file path="packages/handy/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/handy/hashes.json">
+{
+  "version": "0.6.4",
+  "hashes": {
+    "x86_64-linux": "sha256-tItYRJL0e5mQMRufWBh8zcqJPDkbLf98jW9yjB50Z4Q=",
+    "x86_64-darwin": "sha256-yTRNaH/P5nMKT2oYk9b9oRH8s6PAi30Vtfw9TgE7WnE=",
+    "aarch64-darwin": "sha256-9trjwzQIqM5Okvnj2GAlBxKajyBiM0HbNmw4JukUsF4="
+  }
+}
+</file>
+
+<file path="packages/handy/package.nix">
+{
+  lib,
+  stdenv,
+  fetchurl,
+  autoPatchelfHook,
+  gcc-unwrapped,
+  dpkg,
+  makeWrapper,
+  makeDesktopItem,
+  copyDesktopItems,
+  # Runtime dependencies for Linux
+  alsa-lib,
+  cairo,
+  gdk-pixbuf,
+  glib,
+  gtk3,
+  libayatana-appindicator,
+  libsoup_3,
+  openssl,
+  vulkan-loader,
+  webkitgtk_4_1,
+}:
+
+let
+  pname = "handy";
+  versionData = builtins.fromJSON (builtins.readFile ./hashes.json);
+  inherit (versionData) version hashes;
+
+  # Linux uses deb packages, macOS uses app tarballs
+  srcs = {
+    x86_64-linux = fetchurl {
+      url = "https://github.com/cjpais/Handy/releases/download/v${version}/Handy_${version}_amd64.deb";
+      hash = hashes.x86_64-linux;
+    };
+    x86_64-darwin = fetchurl {
+      url = "https://github.com/cjpais/Handy/releases/download/v${version}/Handy_x64.app.tar.gz";
+      hash = hashes.x86_64-darwin;
+    };
+    aarch64-darwin = fetchurl {
+      url = "https://github.com/cjpais/Handy/releases/download/v${version}/Handy_aarch64.app.tar.gz";
+      hash = hashes.aarch64-darwin;
+    };
+  };
+
+  src =
+    srcs.${stdenv.hostPlatform.system}
+      or (throw "Unsupported system: ${stdenv.hostPlatform.system}. Supported systems: x86_64-linux, x86_64-darwin, aarch64-darwin");
+
+  desktopItem = makeDesktopItem {
+    name = "handy";
+    desktopName = "Handy";
+    comment = "Fast and accurate local transcription app";
+    exec = "handy";
+    icon = "handy";
+    categories = [
+      "Audio"
+      "AudioVideo"
+      "Utility"
+    ];
+    startupNotify = true;
+  };
+in
+stdenv.mkDerivation {
+  inherit pname version src;
+
+  nativeBuildInputs =
+    lib.optionals stdenv.isLinux [
+      autoPatchelfHook
+      dpkg
+      copyDesktopItems
+    ]
+    ++ lib.optionals stdenv.isDarwin [
+      makeWrapper
+    ];
+
+  buildInputs = lib.optionals stdenv.isLinux [
+    gcc-unwrapped.lib
+    alsa-lib
+    cairo
+    gdk-pixbuf
+    glib
+    gtk3
+    libsoup_3
+    openssl
+    vulkan-loader
+    webkitgtk_4_1
+  ];
+
+  runtimeDependencies = lib.optionals stdenv.isLinux [
+    stdenv.cc.cc.lib
+    libayatana-appindicator
+  ];
+
+  desktopItems = lib.optionals stdenv.isLinux [ desktopItem ];
+
+  unpackPhase =
+    if stdenv.isLinux then
+      ''
+        runHook preUnpack
+
+        dpkg -x $src .
+
+        runHook postUnpack
+      ''
+    else
+      ''
+        runHook preUnpack
+
+        mkdir -p ./unpacked
+        tar -xzf $src -C ./unpacked
+
+        runHook postUnpack
+      '';
+
+  installPhase =
+    if stdenv.isLinux then
+      ''
+        runHook preInstall
+
+        # Install the binary
+        install -Dm755 usr/bin/handy $out/bin/handy
+
+        # Install resources
+        mkdir -p $out/lib/Handy/resources
+        cp -r usr/lib/Handy/resources/* $out/lib/Handy/resources/
+
+        # Install icons
+        mkdir -p $out/share/icons/hicolor
+        if [ -d usr/share/icons/hicolor ]; then
+          cp -r usr/share/icons/hicolor/* $out/share/icons/hicolor/
+        fi
+
+        runHook postInstall
+      ''
+    else
+      ''
+        runHook preInstall
+
+        mkdir -p $out/Applications
+        cp -r ./unpacked/Handy.app $out/Applications/
+
+        # Create a wrapper script in bin
+        mkdir -p $out/bin
+        makeWrapper $out/Applications/Handy.app/Contents/MacOS/Handy $out/bin/handy
+
+        runHook postInstall
+      '';
+
+  meta = with lib; {
+    description = "Fast and accurate local transcription app using AI models";
+    homepage = "https://handy.computer/";
+    changelog = "https://github.com/cjpais/Handy/releases/tag/v${version}";
+    license = licenses.unfree;
+    sourceProvenance = with sourceTypes; [ binaryNativeCode ];
+    maintainers = with maintainers; [ ];
+    platforms = [
+      "x86_64-linux"
+      "x86_64-darwin"
+      "aarch64-darwin"
+    ];
+    mainProgram = "handy";
+  };
+}
+</file>
+
+<file path="packages/handy/update.py">
+#!/usr/bin/env nix
+#! nix shell --inputs-from .# nixpkgs#python3 --command python3
+
+"""Update script for handy package."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts"))
+
+from updater import (
+    calculate_url_hash,
+    fetch_github_latest_release,
+    load_hashes,
+    save_hashes,
+    should_update,
+)
+
+HASHES_FILE = Path(__file__).parent / "hashes.json"
+
+# Platform filenames use different patterns, not suitable for calculate_platform_hashes
+PLATFORMS = {
+    "x86_64-linux": "Handy_{version}_amd64.deb",
+    "x86_64-darwin": "Handy_x64.app.tar.gz",
+    "aarch64-darwin": "Handy_aarch64.app.tar.gz",
+}
+
+
+def main() -> None:
+    """Update the handy package."""
+    data = load_hashes(HASHES_FILE)
+    current = data["version"]
+    latest = fetch_github_latest_release("cjpais", "Handy")
+
+    print(f"Current: {current}, Latest: {latest}")
+
+    if not should_update(current, latest):
+        print("Already up to date")
+        return
+
+    base_url = f"https://github.com/cjpais/Handy/releases/download/v{latest}"
+    hashes = {}
+    for platform, filename in PLATFORMS.items():
+        url = f"{base_url}/{filename.format(version=latest)}"
+        print(f"Fetching hash for {platform}...")
+        hashes[platform] = calculate_url_hash(url)
+
+    save_hashes(HASHES_FILE, {"version": latest, "hashes": hashes})
+    print(f"Updated to {latest}")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path="packages/kilocode-cli/default.nix">
+{ pkgs, ... }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/kilocode-cli/package.nix">
+{
+  buildNpmPackage,
+  fetchzip,
+  lib,
+  ripgrep,
+  versionCheckHook,
+}:
+buildNpmPackage (finalAttrs: {
+  pname = "kilocode-cli";
+  version = "0.10.2";
+
+  src = fetchzip {
+    url = "https://registry.npmjs.org/@kilocode/cli/-/cli-${finalAttrs.version}.tgz";
+    hash = "sha256-/POeoGx6AjHE6vq33YcmG5uFU68XwADuJmbQgewNtH8=";
+  };
+
+  npmDepsHash = "sha256-+iKGX6ztuUk8yWXB523+KhonhJASkBFYda8ZfnCqfs0=";
+
+  buildInputs = [
+    ripgrep
+  ];
+
+  postPatch = ''
+    # npm-shrinkwrap.json is functionally equivalent to package-lock.json
+    ln -s npm-shrinkwrap.json package-lock.json
+  '';
+
+  # Disable the problematic postinstall script
+  npmFlags = [ "--ignore-scripts" ];
+
+  # After npm install, we need to handle the ripgrep dependency
+  postInstall = ''
+    # Make ripgrep available by creating a symlink or setting environment variable
+    mkdir -p node_modules/@vscode/ripgrep/bin
+    ln -s ${ripgrep}/bin/rg node_modules/@vscode/ripgrep/bin/rg
+
+    # Run the postinstall script manually if needed
+    if [ -f node_modules/@vscode/ripgrep/lib/postinstall.js ]; then
+      HOME=$TMPDIR node node_modules/@vscode/ripgrep/lib/postinstall.js || true
+    fi
+  '';
+
+  dontNpmBuild = true;
+
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  doInstallCheck = true;
+  versionCheckProgramArg = "--version";
+
+  doCheck = false; # there are no unit tests in the package release
+
+  meta = {
+    description = "The open-source AI coding agent. Now available in your terminal.";
+    homepage = "https://kilocode.ai/cli";
+    downloadPage = "https://www.npmjs.com/package/@kilocode/cli";
+    license = lib.licenses.asl20;
+    sourceProvenance = with lib.sourceTypes; [ binaryBytecode ];
+    mainProgram = "kilocode";
+  };
+})
+</file>
+
+<file path="packages/nanocoder/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/nanocoder/package.nix">
+{
+  lib,
+  buildNpmPackage,
+  fetchFromGitHub,
+  pnpm_9,
+}:
+
+buildNpmPackage rec {
+  pname = "nanocoder";
+  version = "1.17.2";
+
+  src = fetchFromGitHub {
+    owner = "Mote-Software";
+    repo = "nanocoder";
+    rev = "v${version}";
+    hash = "sha256-V+Xenxk5NLxbBC4OyzesEaThx/1KORZty6ti4RoUNVM=";
+    postFetch = ''
+      rm -f $out/pnpm-workspace.yaml
+    '';
+  };
+
+  npmConfigHook = pnpm_9.configHook;
+  npmDeps = pnpmDeps;
+  pnpmDeps = pnpm_9.fetchDeps {
+    inherit pname version src;
+    fetcherVersion = 2;
+    hash = "sha256-IwrjM4fetLQ9aqEiRPu3UPmWRSXPH8YG/lJd0cWo+PU=";
+  };
+
+  dontNpmPrune = true; # hangs forever on both Linux/darwin
+
+  meta = with lib; {
+    description = "A beautiful local-first coding agent running in your terminal - built by the community for the community ⚒";
+    homepage = "https://github.com/Mote-Software/nanocoder";
+    changelog = "https://github.com/Mote-Software/nanocoder/releases";
+    sourceProvenance = with lib.sourceTypes; [ fromSource ];
+    license = licenses.mit;
+    platforms = platforms.all;
+    mainProgram = "nanocoder";
+  };
+}
+</file>
+
+<file path="packages/opencode/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/opencode/hashes.json">
+{
+  "version": "1.0.126",
+  "hash": "sha256-eW/+MoGh5V1t+4m+EDAm7dhTwJ+yqYmbLkZ9blYeXqQ=",
+  "outputHash": "sha256-/AP7wVUGO/LlYaQPglYIZ3/w0WKuO25PZNWEV7lKjGM="
+}
+</file>
+
+<file path="packages/opencode/package.nix">
+{
+  lib,
+  stdenvNoCC,
+  bun,
+  fetchFromGitHub,
+  fzf,
+  makeBinaryWrapper,
+  models-dev,
+  ripgrep,
+  writableTmpDirAsHomeHook,
+}:
+
+let
+  versionData = builtins.fromJSON (builtins.readFile ./hashes.json);
+  inherit (versionData) version hash outputHash;
+in
+stdenvNoCC.mkDerivation (finalAttrs: {
+  pname = "opencode";
+  inherit version;
+
+  src = fetchFromGitHub {
+    owner = "sst";
+    repo = "opencode";
+    tag = "v${version}";
+    inherit hash;
+  };
+
+  # NOTE: We use upstream's normalization scripts for reproducible node_modules,
+  # but cannot use their bun-build.ts compilation approach due to
+  # https://github.com/sst/opencode/issues/4575 (bun compile fails in Nix sandbox).
+  # Instead, we bundle the JavaScript and run it with the bun runtime.
+  node_modules = stdenvNoCC.mkDerivation {
+    pname = "opencode-node_modules";
+    inherit (finalAttrs) version src;
+
+    impureEnvVars = lib.fetchers.proxyImpureEnvVars ++ [
+      "GIT_PROXY_COMMAND"
+      "SOCKS_SERVER"
+    ];
+
+    nativeBuildInputs = [
+      bun
+      writableTmpDirAsHomeHook
+    ];
+
+    dontConfigure = true;
+
+    buildPhase = ''
+      runHook preBuild
+
+      export BUN_INSTALL_CACHE_DIR=$(mktemp -d)
+
+      bun install \
+        --cpu="*" \
+        --os="*" \
+        --filter=./packages/opencode \
+        --frozen-lockfile \
+        --ignore-scripts \
+        --linker=isolated \
+        --no-progress \
+        --production
+
+      # Use upstream scripts for reproducible node_modules
+      bun --bun ./nix/scripts/canonicalize-node-modules.ts
+      bun --bun ./nix/scripts/normalize-bun-binaries.ts
+
+      runHook postBuild
+    '';
+
+    installPhase = ''
+      runHook preInstall
+
+      mkdir -p $out
+      while IFS= read -r dir; do
+        rel="''${dir#./}"
+        dest="$out/$rel"
+        mkdir -p "$(dirname "$dest")"
+        cp -R "$dir" "$dest"
+      done < <(find . -type d -name node_modules -prune | sort)
+
+      runHook postInstall
+    '';
+
+    # NOTE: Required else we get errors that our fixed-output derivation references store paths
+    dontFixup = true;
+
+    inherit outputHash;
+    outputHashAlgo = "sha256";
+    outputHashMode = "recursive";
+  };
+
+  nativeBuildInputs = [
+    bun
+    makeBinaryWrapper
+    models-dev
+  ];
+
+  patches = [
+    # NOTE: Relax Bun version check to be a warning instead of an error
+    ./relax-bun-version-check.patch
+  ];
+
+  dontConfigure = true;
+
+  env.MODELS_DEV_API_JSON = "${models-dev}/dist/_api.json";
+  env.OPENCODE_VERSION = finalAttrs.version;
+  env.OPENCODE_CHANNEL = "stable";
+
+  buildPhase = ''
+    runHook preBuild
+
+    # Copy all node_modules including the .bun directory with actual packages
+    cp -r ${finalAttrs.node_modules}/node_modules .
+    cp -r ${finalAttrs.node_modules}/packages .
+
+    (
+      cd packages/opencode
+
+      # Fix symlinks to workspace packages
+      chmod -R u+w ./node_modules
+      mkdir -p ./node_modules/@opencode-ai
+      rm -f ./node_modules/@opencode-ai/{script,sdk,plugin}
+      ln -s $(pwd)/../../packages/script ./node_modules/@opencode-ai/script
+      ln -s $(pwd)/../../packages/sdk/js ./node_modules/@opencode-ai/sdk
+      ln -s $(pwd)/../../packages/plugin ./node_modules/@opencode-ai/plugin
+
+      # Use upstream bundle.ts for Nix-compatible bundling
+      cp ../../nix/bundle.ts ./bundle.ts
+      chmod +x ./bundle.ts
+      bun run ./bundle.ts
+    )
+
+    runHook postBuild
+  '';
+
+  installPhase = ''
+    runHook preInstall
+
+    cd packages/opencode
+    if [ ! -d dist ]; then
+      echo "ERROR: dist directory missing after bundle step"
+      exit 1
+    fi
+
+    mkdir -p $out/lib/opencode
+    cp -r dist $out/lib/opencode/
+    chmod -R u+w $out/lib/opencode/dist
+
+    # Select bundled worker assets deterministically (sorted find output)
+    worker_file=$(find "$out/lib/opencode/dist" -type f \( -path '*/tui/worker.*' -o -name 'worker.*' \) | sort | head -n1)
+    parser_worker_file=$(find "$out/lib/opencode/dist" -type f -name 'parser.worker.*' | sort | head -n1)
+    if [ -z "$worker_file" ]; then
+      echo "ERROR: bundled worker not found"
+      exit 1
+    fi
+
+    main_wasm=$(printf '%s\n' "$out"/lib/opencode/dist/tree-sitter-*.wasm | sort | head -n1)
+    wasm_list=$(find "$out/lib/opencode/dist" -maxdepth 1 -name 'tree-sitter-*.wasm' -print)
+    for patch_file in "$worker_file" "$parser_worker_file"; do
+      [ -z "$patch_file" ] && continue
+      [ ! -f "$patch_file" ] && continue
+      if [ -n "$wasm_list" ] && grep -q 'tree-sitter' "$patch_file"; then
+        # Rewrite wasm references to absolute store paths to avoid runtime resolve failures.
+        bun --bun ../../nix/scripts/patch-wasm.ts "$patch_file" "$main_wasm" $wasm_list
+      fi
+    done
+
+    mkdir -p $out/lib/opencode/node_modules
+    cp -r ../../node_modules/.bun $out/lib/opencode/node_modules/
+    mkdir -p $out/lib/opencode/node_modules/@opentui
+
+    mkdir -p $out/bin
+    makeWrapper ${bun}/bin/bun $out/bin/opencode \
+      --add-flags "run" \
+      --add-flags "$out/lib/opencode/dist/src/index.js" \
+      --prefix PATH : ${
+        lib.makeBinPath [
+          fzf
+          ripgrep
+        ]
+      } \
+      --argv0 opencode
+
+    runHook postInstall
+  '';
+
+  postInstall = ''
+    # Add symlinks for platform-specific native modules
+    pkgs=(
+      $out/lib/opencode/node_modules/.bun/@opentui+core-*
+      $out/lib/opencode/node_modules/.bun/@opentui+solid-*
+      $out/lib/opencode/node_modules/.bun/@opentui+core@*
+      $out/lib/opencode/node_modules/.bun/@opentui+solid@*
+    )
+    for pkg in "''${pkgs[@]}"; do
+      if [ -d "$pkg" ]; then
+        pkgName=$(basename "$pkg" | sed 's/@opentui+\([^@]*\)@.*/\1/')
+        ln -sf ../.bun/$(basename "$pkg")/node_modules/@opentui/$pkgName \
+          $out/lib/opencode/node_modules/@opentui/$pkgName
+      fi
+    done
+  '';
+
+  meta = {
+    description = "AI coding agent built for the terminal";
+    longDescription = ''
+      OpenCode is a terminal-based agent that can build anything.
+      It combines a TypeScript/JavaScript core with a Go-based TUI
+      to provide an interactive AI coding experience.
+    '';
+    homepage = "https://github.com/sst/opencode";
+    license = lib.licenses.mit;
+    sourceProvenance = with lib.sourceTypes; [ fromSource ];
+    platforms = lib.platforms.unix;
+    mainProgram = "opencode";
+  };
+})
+</file>
+
+<file path="packages/opencode/relax-bun-version-check.patch">
+From 0e07ea8225f5667e39c6aa59eea726266f0afab0 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?J=C3=B6rg=20Thalheim?= <joerg@thalheim.io>
+Date: Thu, 13 Nov 2025 10:16:31 +0100
+Subject: [PATCH] Change Bun version check from error to warning
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Signed-off-by: Jörg Thalheim <joerg@thalheim.io>
+---
+ packages/script/src/index.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/packages/script/src/index.ts b/packages/script/src/index.ts
+index 141d2b75..de06d0dc 100644
+--- a/packages/script/src/index.ts
++++ b/packages/script/src/index.ts
+@@ -10,7 +10,7 @@ if (!expectedBunVersion) {
+ }
+
+ if (process.versions.bun !== expectedBunVersion) {
+-  throw new Error(`This script requires bun@${expectedBunVersion}, but you are using bun@${process.versions.bun}`)
++  console.warn(`Warning: This script expects bun@${expectedBunVersion}, but you are using bun@${process.versions.bun}`)
+ }
+
+ const CHANNEL = process.env["OPENCODE_CHANNEL"] ?? (await $`git branch --show-current`.text().then((x) => x.trim()))
+--
+2.51.0
+</file>
+
+<file path="packages/opencode/update.py">
+#!/usr/bin/env nix
+#! nix shell --inputs-from .# nixpkgs#python3 --command python3
+
+"""Update script for opencode package."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts"))
+
+from updater import (
+    calculate_dependency_hash,
+    calculate_url_hash,
+    fetch_github_latest_release,
+    load_hashes,
+    save_hashes,
+    should_update,
+)
+from updater.hash import DUMMY_SHA256_HASH
+from updater.nix import NixCommandError
+
+HASHES_FILE = Path(__file__).parent / "hashes.json"
+
+
+def main() -> None:
+    """Update the opencode package."""
+    data = load_hashes(HASHES_FILE)
+    current = data["version"]
+    latest = fetch_github_latest_release("sst", "opencode")
+
+    print(f"Current: {current}, Latest: {latest}")
+
+    if not should_update(current, latest):
+        print("Already up to date")
+        return
+
+    tag = f"v{latest}"
+    url = f"https://github.com/sst/opencode/archive/refs/tags/{tag}.tar.gz"
+
+    print("Calculating source hash...")
+    source_hash = calculate_url_hash(url, unpack=True)
+
+    data = {
+        "version": latest,
+        "hash": source_hash,
+        "outputHash": DUMMY_SHA256_HASH,
+    }
+    save_hashes(HASHES_FILE, data)
+
+    try:
+        output_hash = calculate_dependency_hash(
+            ".#opencode", "outputHash", HASHES_FILE, data
+        )
+        data["outputHash"] = output_hash
+        save_hashes(HASHES_FILE, data)
+    except (ValueError, NixCommandError) as e:
+        print(f"Error: {e}")
+        return
+
+    print(f"Updated to {latest}")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path="packages/openskills/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/openskills/package.nix">
+{
+  lib,
+  buildNpmPackage,
+  fetchFromGitHub,
+}:
+
+buildNpmPackage (finalAttrs: {
+  pname = "openskills";
+  version = "1.2.1";
+
+  src = fetchFromGitHub {
+    owner = "numman-ali";
+    repo = "openskills";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-YSfLzaoHZIDfpCcLBf9ES5dhxweesjqkfeSfClZNAzE=";
+  };
+
+  npmDepsHash = "sha256-1j+cgWoHpbrM9pf5CyHTy6lfNRoDo5PNtOaGX4y4QnI=";
+
+  meta = {
+    description = "Universal skills loader for AI coding agents - install and load Anthropic SKILL.md format skills in any agent";
+    homepage = "https://github.com/numman-ali/openskills";
+    license = lib.licenses.asl20;
+    sourceProvenance = with lib.sourceTypes; [ fromSource ];
+    maintainers = [ ];
+    mainProgram = "openskills";
+    platforms = lib.platforms.all;
+  };
+})
+</file>
+
+<file path="packages/openspec/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/openspec/package.nix">
+{
+  buildNpmPackage,
+  fetchzip,
+  lib,
+}:
+buildNpmPackage (finalAttrs: {
+  pname = "openspec";
+  version = "0.16.0";
+
+  src = fetchzip {
+    url = "https://registry.npmjs.org/@fission-ai/openspec/-/openspec-${finalAttrs.version}.tgz";
+    hash = "sha256-MRiWYu6Kxs8Db0/tzy9ZOGqchzFIRzlrqGvDShG7cAg=";
+  };
+
+  npmDepsHash = "sha256-xG2GIzgzFKzZd0TxHI6FNGKEtQB1zIrregdXGZSMYyo=";
+
+  postPatch = ''
+    cp ${./package-lock.json} package-lock.json
+  '';
+
+  dontNpmBuild = true;
+
+  meta = {
+    description = "Spec-driven development for AI coding assistants";
+    homepage = "https://github.com/Fission-AI/OpenSpec";
+    downloadPage = "https://www.npmjs.com/package/@fission-ai/openspec";
+    license = lib.licenses.mit;
+    sourceProvenance = with lib.sourceTypes; [ binaryBytecode ];
+    mainProgram = "openspec";
+  };
+})
+</file>
+
+<file path="packages/qwen-code/default.nix">
+{ pkgs }:
+pkgs.callPackage ./package.nix {
+  darwinOpenptyHook = pkgs.callPackage ../darwinOpenptyHook { };
+}
+</file>
+
+<file path="packages/qwen-code/package.nix">
+{
+  lib,
+  stdenv,
+  buildNpmPackage,
+  fetchFromGitHub,
+  git,
+  ripgrep,
+  pkg-config,
+  glib,
+  libsecret,
+  darwinOpenptyHook,
+  clang_20,
+}:
+
+buildNpmPackage (finalAttrs: {
+  pname = "qwen-code";
+  version = "0.3.0";
+
+  src = fetchFromGitHub {
+    owner = "QwenLM";
+    repo = "qwen-code";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-VUI7Br3k3g87tQW1AEccTTojOKNO0HA4jwA7PvYrlN8=";
+  };
+
+  npmDepsHash = "sha256-N9/z0JDMYrnfuWD0ztSSghMhdGWBRhZcdolMjHc7Syk=";
+
+  nativeBuildInputs = [
+    pkg-config
+    git
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    clang_20 # Works around node-addon-api constant expression issue with clang 21+ (keytar)
+    darwinOpenptyHook # Fixes node-pty openpty/forkpty build issue
+  ];
+
+  buildInputs = [
+    ripgrep
+    glib
+    libsecret
+  ];
+
+  buildPhase = ''
+    runHook preBuild
+
+    npm run generate
+    npm run bundle
+
+    runHook postBuild
+  '';
+
+  installPhase = ''
+    runHook preInstall
+
+    mkdir -p $out/bin $out/share/qwen-code
+    cp -r dist/* $out/share/qwen-code/
+    # Install production dependencies only
+    npm prune --production
+    cp -r node_modules $out/share/qwen-code/
+    # Remove broken symlinks that cause issues in Nix environment
+    find $out/share/qwen-code/node_modules -type l -delete || true
+    patchShebangs $out/share/qwen-code
+    ln -s $out/share/qwen-code/cli.js $out/bin/qwen
+
+    runHook postInstall
+  '';
+
+  meta = {
+    description = "Command-line AI workflow tool for Qwen3-Coder models";
+    homepage = "https://github.com/QwenLM/qwen-code";
+    changelog = "https://github.com/QwenLM/qwen-code/releases";
+    license = lib.licenses.asl20;
+    sourceProvenance = with lib.sourceTypes; [ fromSource ];
+    maintainers = with lib.maintainers; [
+      zimbatm
+      lonerOrz
+    ];
+    platforms = lib.platforms.all;
+    mainProgram = "qwen";
+  };
+})
+</file>
+
+<file path="packages/spec-kit/default.nix">
+{ pkgs }: pkgs.callPackage ./package.nix { }
+</file>
+
+<file path="packages/spec-kit/package.nix">
+{
+  lib,
+  python3,
+  fetchFromGitHub,
+}:
+
+python3.pkgs.buildPythonApplication rec {
+  pname = "spec-kit";
+  version = "0.0.86";
+  pyproject = true;
+
+  src = fetchFromGitHub {
+    owner = "github";
+    repo = "spec-kit";
+    rev = "v${version}";
+    hash = "sha256-zgiJN7rzD5x/xpL6CMvxITy+/YTu1TKk26UhhQ/s5V8=";
+  };
+
+  build-system = with python3.pkgs; [
+    hatchling
+  ];
+
+  dependencies = with python3.pkgs; [
+    typer
+    rich
+    httpx
+    socksio
+    platformdirs
+    readchar
+    truststore
+  ];
+
+  pythonImportsCheck = [ "specify_cli" ];
+
+  meta = with lib; {
+    description = "Specify CLI, part of GitHub Spec Kit. A tool to bootstrap your projects for Spec-Driven Development (SDD)";
+    homepage = "https://github.com/github/spec-kit";
+    license = licenses.mit;
+    sourceProvenance = with sourceTypes; [ fromSource ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+      "x86_64-darwin"
+      "aarch64-darwin"
+    ];
+    mainProgram = "specify";
+  };
+}
+</file>
+
+<file path="scripts/updater/__init__.py">
+"""Nix package updater library.
+
+This library provides utilities for updating Nix packages in flakes,
+including version fetching, hash calculation, and file modification.
+"""
+
+# Dependency hash calculation
+from .deps import calculate_dependency_hash
+
+# Hash utilities
+from .hash import calculate_url_hash
+
+# Hashes file I/O
+from .hashes_file import load_hashes, save_hashes
+
+# HTTP utilities
+from .http import fetch_text
+
+# Nix commands
+from .nix import (
+    NixCommandError,
+    nix_build,
+    nix_eval,
+)
+
+# Platform utilities
+from .platforms import calculate_platform_hashes
+
+# Version fetching
+from .version import (
+    fetch_github_latest_release,
+    fetch_npm_version,
+    fetch_version_from_text,
+    should_update,
+)
+
+__all__ = [
+    "NixCommandError",
+    "calculate_dependency_hash",
+    "calculate_platform_hashes",
+    "calculate_url_hash",
+    "fetch_github_latest_release",
+    "fetch_npm_version",
+    "fetch_text",
+    "fetch_version_from_text",
+    "load_hashes",
+    "nix_build",
+    "nix_eval",
+    "save_hashes",
+    "should_update",
+]
+</file>
+
+<file path="scripts/updater/deps.py">
+"""Dependency hash calculation utilities for Nix package updaters.
+
+This module provides utilities for calculating dependency hashes
+(cargoHash, vendorHash, npmDepsHash, outputHash) using the
+dummy-hash-and-build pattern.
+"""
+
+from pathlib import Path
+from typing import Any
+
+from .hash import DUMMY_SHA256_HASH, extract_hash_from_build_error
+from .hashes_file import save_hashes
+from .nix import NixCommandError, nix_build
+
+
+def calculate_dependency_hash(
+    package_attr: str,
+    hash_key: str,
+    hashes_file: Path,
+    data: dict[str, Any],
+) -> str:
+    """Calculate dependency hash by building with dummy hash and extracting from error.
+
+    This function:
+    1. Saves the current hash value
+    2. Writes a dummy hash to hashes.json
+    3. Triggers a nix build (which will fail)
+    4. Extracts the correct hash from the build error
+    5. Restores original hash on failure
+
+    Args:
+        package_attr: Nix package attribute (e.g., ".#codex", ".#claude-code")
+        hash_key: Key in data dict for the hash (e.g., "cargoHash", "vendorHash")
+        hashes_file: Path to hashes.json file
+        data: Dictionary containing package data
+
+    Returns:
+        Calculated hash in SRI format
+
+    Raises:
+        ValueError: If hash cannot be extracted from build error
+
+    """
+    print(f"Calculating {hash_key}...")
+    original_hash = data[hash_key]
+
+    # Write dummy hash
+    data[hash_key] = DUMMY_SHA256_HASH
+    save_hashes(hashes_file, data)
+
+    try:
+        nix_build(package_attr, check=True)
+        msg = "Build succeeded with dummy hash - unexpected"
+        raise ValueError(msg)
+    except NixCommandError as e:
+        dep_hash = extract_hash_from_build_error(e.args[0])
+        if not dep_hash:
+            # Restore original hash
+            data[hash_key] = original_hash
+            save_hashes(hashes_file, data)
+            msg = f"Could not extract hash from build error:\n{e.args[0]}"
+            raise ValueError(msg) from e
+        return dep_hash
+</file>
+
+<file path="scripts/updater/hash.py">
+"""Hash calculation utilities for Nix packages."""
+
+import re
+
+from .nix import nix_prefetch_url, nix_store_prefetch_file
+
+# Dummy hash used to trigger Nix build errors to extract correct hash
+DUMMY_SHA256_HASH = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+
+
+def calculate_url_hash(url: str, *, unpack: bool = False) -> str:
+    """Calculate hash for a URL.
+
+    Args:
+        url: URL to calculate hash for
+        unpack: Whether to unpack the archive (use True for fetchzip packages)
+
+    Returns:
+        Hash in SRI format (sha256-...)
+
+    """
+    if unpack:
+        # Use nix-prefetch-url --unpack for fetchzip packages
+        return nix_prefetch_url(url, unpack=True)
+    # Use nix store prefetch-file for regular fetchurl packages
+    return nix_store_prefetch_file(url)
+
+
+def extract_hash_from_build_error(error_output: str) -> str | None:
+    """Extract the correct hash from a Nix build error message.
+
+    Args:
+        error_output: Error output from nix build command
+
+    Returns:
+        Extracted hash in SRI format, or None if not found
+
+    """
+    # Patterns match variations: "got: sha256-...", "got sha256-...", "actual: sha256-..."
+    patterns = [
+        r"got:\s+(sha256-[A-Za-z0-9+/=]+)",
+        r"got\s+(sha256-[A-Za-z0-9+/=]+)",
+        r"actual:\s+(sha256-[A-Za-z0-9+/=]+)",
+    ]
+
+    for pattern in patterns:
+        match = re.search(pattern, error_output)
+        if match:
+            return match.group(1)
+
+    return None
+</file>
+
+<file path="scripts/updater/hashes_file.py">
+"""Hashes file I/O utilities for Nix package updaters."""
+
+import json
+from pathlib import Path
+from typing import Any, cast
+
+
+def load_hashes(path: Path) -> dict[str, Any]:
+    """Load hashes.json file.
+
+    Args:
+        path: Path to hashes.json file
+
+    Returns:
+        Parsed JSON data as dictionary
+
+    """
+    return cast("dict[str, Any]", json.loads(path.read_text()))
+
+
+def save_hashes(path: Path, data: dict[str, Any]) -> None:
+    """Save hashes.json with consistent formatting.
+
+    Args:
+        path: Path to hashes.json file
+        data: Dictionary to save
+
+    """
+    path.write_text(json.dumps(data, indent=2) + "\n")
+</file>
+
+<file path="scripts/updater/http.py">
+"""HTTP utilities for fetching data from URLs."""
+
+import json
+import urllib.request
+from typing import Any
+
+
+def fetch_text(url: str, *, timeout: int = 30) -> str:
+    """Fetch text content from a URL.
+
+    Args:
+        url: URL to fetch
+        timeout: Request timeout in seconds
+
+    Returns:
+        Response body as text
+
+    Raises:
+        urllib.error.URLError: If the request fails
+
+    """
+    with urllib.request.urlopen(url, timeout=timeout) as response:
+        data: bytes = response.read()
+        return data.decode("utf-8")
+
+
+def fetch_json(url: str, *, timeout: int = 30) -> dict[str, Any] | list[Any]:
+    """Fetch and parse JSON from a URL.
+
+    Args:
+        url: URL to fetch
+        timeout: Request timeout in seconds
+
+    Returns:
+        Parsed JSON data (dict or list)
+
+    Raises:
+        urllib.error.URLError: If the request fails
+        json.JSONDecodeError: If response is not valid JSON
+
+    """
+    text = fetch_text(url, timeout=timeout)
+    result: dict[str, Any] | list[Any] = json.loads(text)
+    return result
+</file>
+
+<file path="scripts/updater/nix.py">
+"""Nix command wrappers for package updates."""
+
+import json
+import subprocess
+from pathlib import Path
+from typing import cast
+
+
+class NixCommandError(Exception):
+    """Raised when a Nix command fails."""
+
+
+def run_command(
+    cmd: list[str],
+    *,
+    check: bool = True,
+    capture_output: bool = True,
+    cwd: Path | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Run a command and return the result.
+
+    Args:
+        cmd: Command and arguments to run
+        check: Whether to raise exception on non-zero exit
+        capture_output: Whether to capture stdout/stderr
+        cwd: Working directory for the command
+
+    Returns:
+        CompletedProcess with command results
+
+    Raises:
+        NixCommandError: If command fails and check=True
+
+    """
+    try:
+        return subprocess.run(
+            cmd,
+            check=check,
+            capture_output=capture_output,
+            text=True,
+            cwd=cwd,
+        )
+    except subprocess.CalledProcessError as e:
+        msg = (
+            f"Command failed: {' '.join(cmd)}\n"
+            f"Exit code: {e.returncode}\n"
+            f"Stdout: {e.stdout}\n"
+            f"Stderr: {e.stderr}"
+        )
+        raise NixCommandError(
+            msg,
+        ) from e
+
+
+def nix_command(
+    args: list[str],
+    *,
+    check: bool = True,
+    capture_output: bool = True,
+    cwd: Path | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Run a nix command with experimental features enabled.
+
+    Args:
+        args: Arguments to nix command (e.g., ["eval", ".#foo", "--raw"])
+        check: Whether to raise exception on non-zero exit
+        capture_output: Whether to capture stdout/stderr
+        cwd: Working directory for the command
+
+    Returns:
+        CompletedProcess with command results
+
+    """
+    cmd = ["nix", "--experimental-features", "nix-command flakes", *args]
+    return run_command(cmd, check=check, capture_output=capture_output, cwd=cwd)
+
+
+def nix_eval(
+    attr: str,
+    *,
+    raw: bool = True,
+    json_output: bool = False,
+) -> str:
+    """Evaluate a Nix attribute.
+
+    Args:
+        attr: Flake attribute to evaluate (e.g., ".#package.version")
+        raw: Whether to output raw value (no quotes, ignored if json_output=True)
+        json_output: Whether to output as JSON (takes precedence over raw)
+
+    Returns:
+        Evaluation result as string
+
+    """
+    args = ["eval", attr]
+    if json_output:
+        args.append("--json")
+    elif raw:
+        args.append("--raw")
+
+    result = nix_command(args)
+    return result.stdout.strip()
+
+
+def nix_build(
+    attr: str,
+    *,
+    check: bool = True,
+) -> subprocess.CompletedProcess[str]:
+    """Build a Nix package.
+
+    Args:
+        attr: Flake attribute to build (e.g., ".#package")
+        check: Whether to raise exception on build failure
+
+    Returns:
+        CompletedProcess with build results
+
+    """
+    args = ["build", "--log-format", "bar-with-logs", attr]
+    return nix_command(args, check=check)
+
+
+def nix_store_prefetch_file(url: str, hash_type: str = "sha256") -> str:
+    """Prefetch a file using nix store and return its hash.
+
+    Args:
+        url: URL to prefetch
+        hash_type: Hash algorithm to use
+
+    Returns:
+        Hash in SRI format
+
+    """
+    args = [
+        "store",
+        "prefetch-file",
+        "--hash-type",
+        hash_type,
+        "--json",
+        url,
+    ]
+    result = nix_command(args)
+    data = json.loads(result.stdout)
+    return cast("str", data["hash"])
+
+
+def nix_prefetch_url(url: str, *, unpack: bool = False) -> str:
+    """Prefetch a URL using nix-prefetch-url and return its hash.
+
+    This is useful for fetchzip which needs the hash of unpacked contents.
+
+    Args:
+        url: URL to prefetch
+        unpack: Whether to unpack the archive (for fetchzip)
+
+    Returns:
+        Hash in SRI format (sha256-...)
+
+    """
+    args = ["nix-prefetch-url", "--type", "sha256"]
+    if unpack:
+        args.append("--unpack")
+    args.append(url)
+
+    result = run_command(args)
+    # nix-prefetch-url returns base32-encoded hash, convert to SRI
+    hash_b32 = result.stdout.strip()
+
+    # Convert to SRI format by using nix hash convert
+    convert_args = ["hash", "convert", "--hash-algo", "sha256", hash_b32]
+    convert_result = nix_command(convert_args)
+    return convert_result.stdout.strip()
+</file>
+
+<file path="scripts/updater/platforms.py">
+"""Multi-platform hash calculation utilities for Nix package updaters."""
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+from .hash import calculate_url_hash
+
+
+def calculate_platform_hashes(
+    url_template: str,
+    platforms: dict[str, str],
+    **format_kwargs: str,
+) -> dict[str, str]:
+    """Calculate hashes for each platform using URL template.
+
+    Fetches hashes in parallel using a thread pool for faster execution.
+
+    Args:
+        url_template: URL template with {platform} placeholder and optional other placeholders
+        platforms: Dictionary mapping nix platform (e.g., "x86_64-linux") to platform-specific
+                   value used in the URL (e.g., "linux/amd64", "aarch64.app.tar.gz")
+        **format_kwargs: Additional format arguments for the URL template
+
+    Returns:
+        Dictionary mapping nix platform to hash
+
+    Example:
+        >>> platforms = {
+        ...     "x86_64-linux": "linux-amd64",
+        ...     "aarch64-darwin": "darwin-arm64",
+        ... }
+        >>> calculate_platform_hashes(
+        ...     "https://example.com/releases/v{version}/app-{platform}.tar.gz",
+        ...     platforms,
+        ...     version="1.0.0",
+        ... )
+        {'x86_64-linux': 'sha256-...', 'aarch64-darwin': 'sha256-...'}
+
+    """
+
+    def fetch_hash(nix_platform: str, platform_value: str) -> tuple[str, str]:
+        url = url_template.format(platform=platform_value, **format_kwargs)
+        hash_value = calculate_url_hash(url)
+        print(f"Fetched hash for {nix_platform}")
+        return nix_platform, hash_value
+
+    print(f"Fetching hashes for {len(platforms)} platforms in parallel...")
+    hashes = {}
+    with ThreadPoolExecutor(max_workers=len(platforms)) as executor:
+        futures = {
+            executor.submit(fetch_hash, nix_platform, platform_value): nix_platform
+            for nix_platform, platform_value in platforms.items()
+        }
+        for future in as_completed(futures):
+            nix_platform, hash_value = future.result()
+            hashes[nix_platform] = hash_value
+
+    return hashes
+</file>
+
+<file path="scripts/updater/version.py">
+"""Version fetching from various sources (GitHub, npm, custom APIs)."""
+
+import re
+from typing import cast
+
+from .http import fetch_json, fetch_text
+from .nix import run_command
+
+
+def fetch_github_latest_release(owner: str, repo: str) -> str:
+    """Fetch the latest release version from GitHub.
+
+    Args:
+        owner: Repository owner
+        repo: Repository name
+
+    Returns:
+        Latest release version (without 'v' prefix)
+
+    """
+    url = f"https://api.github.com/repos/{owner}/{repo}/releases/latest"
+    data = fetch_json(url)
+    if not isinstance(data, dict):
+        msg = f"Expected dict from GitHub API, got {type(data)}"
+        raise TypeError(msg)
+    tag = cast("str", data["tag_name"])
+
+    # Strip 'v' prefix if present (also handled in parse_version for defensive comparison)
+    return tag.lstrip("v")
+
+
+def fetch_npm_version(package: str) -> str:
+    """Fetch the latest version from npm registry.
+
+    Args:
+        package: npm package name
+
+    Returns:
+        Latest version
+
+    """
+    # Try using npm command first
+    try:
+        cmd = ["npm", "view", package, "version"]
+        result = run_command(cmd)
+        return result.stdout.strip()
+    except (FileNotFoundError, OSError):
+        # npm command not available, fallback to registry API
+        url = f"https://registry.npmjs.org/{package}/latest"
+        data = fetch_json(url)
+        if not isinstance(data, dict):
+            msg = f"Expected dict from npm registry, got {type(data)}"
+            raise TypeError(msg) from None
+        return cast("str", data["version"])
+
+
+# Parse versions into numeric components for proper comparison
+# Handle versions like "1.0.105", "0.61.0", "2025.11.06-8fe8a63", "v1.0.0"
+def parse_version(v: str) -> tuple[list[int], str]:
+    """Parse version into numeric parts and suffix."""
+    # Strip 'v' prefix if present
+    v = v.lstrip("v")
+
+    # Split on common separators (-, +, etc) to separate numeric from suffix
+    parts = v.replace("+", "-").split("-", 1)
+    numeric_str = parts[0]
+    suffix = parts[1] if len(parts) > 1 else ""
+
+    # Parse numeric components
+    try:
+        numeric = [int(x) for x in numeric_str.split(".")]
+    except ValueError:
+        # Fallback to lexicographic if not numeric
+        numeric = []
+
+    return (numeric, suffix)
+
+
+def compare_versions(v1: str, v2: str) -> int:
+    """Compare two semantic versions.
+
+    Args:
+        v1: First version
+        v2: Second version
+
+    Returns:
+        -1 if v1 < v2, 0 if v1 == v2, 1 if v1 > v2
+
+    """
+    if v1 == v2:
+        return 0
+
+    v1_numeric, v1_suffix = parse_version(v1)
+    v2_numeric, v2_suffix = parse_version(v2)
+
+    # If parsing failed for either, fall back to lexicographic
+    if not v1_numeric or not v2_numeric:
+        return -1 if v1 < v2 else 1
+
+    # Compare numeric components
+    for i in range(max(len(v1_numeric), len(v2_numeric))):
+        n1 = v1_numeric[i] if i < len(v1_numeric) else 0
+        n2 = v2_numeric[i] if i < len(v2_numeric) else 0
+        if n1 < n2:
+            return -1
+        if n1 > n2:
+            return 1
+
+    # Numeric parts are equal, compare suffix lexicographically
+    # No suffix is considered "greater" than having a suffix (1.0.0 > 1.0.0-beta)
+    if v1_suffix == v2_suffix:
+        return 0
+    if not v1_suffix:
+        return 1
+    if not v2_suffix:
+        return -1
+    return -1 if v1_suffix < v2_suffix else 1
+
+
+def should_update(current: str, latest: str) -> bool:
+    """Check if an update is needed.
+
+    Args:
+        current: Current version
+        latest: Latest available version
+
+    Returns:
+        True if update is needed
+
+    """
+    return compare_versions(current, latest) < 0
+
+
+def fetch_version_from_text(url: str, pattern: str) -> str:
+    """Fetch text from URL and extract version using regex pattern.
+
+    Args:
+        url: URL to fetch text from
+        pattern: Regex pattern with a capture group for the version
+
+    Returns:
+        Extracted version string
+
+    Raises:
+        ValueError: If version cannot be extracted
+
+    """
+    text = fetch_text(url)
+    match = re.search(pattern, text)
+    if not match:
+        msg = f"Could not extract version from {url} using pattern {pattern}"
+        raise ValueError(msg)
+    return match.group(1)
+</file>
+
+<file path="scripts/check.sh">
+#!/usr/bin/env bash
+# Typecheck the entire project
+# This script runs mypy on the updater library and all update.py scripts
+
+set -euo pipefail
+
+echo "Typechecking updater library..."
+mypy scripts/updater
+
+echo "Typechecking update scripts..."
+find packages -type f -name 'update.py' -print0 | xargs -0 -n1 -P 0 mypy
+
+echo "All typechecks passed!"
+</file>
+
+<file path="scripts/generate-package-docs.nix">
+let
+  flake = builtins.getFlake (toString ./..);
+  packages = builtins.attrNames (flake.packages.x86_64-linux);
+
+  extractMetadata =
+    pkg:
+    let
+      license = pkg.meta.license or null;
+      licenseStr =
+        if license == null then
+          "Check package"
+        else if builtins.isAttrs license && license ? spdxId then
+          license.spdxId
+        else if builtins.isAttrs license && license ? shortName then
+          license.shortName
+        else if builtins.isString license then
+          license
+        else
+          "Check package";
+
+      # Determine source type from sourceProvenance
+      sourceProvenance = pkg.meta.sourceProvenance or null;
+      sourceType =
+        if sourceProvenance != null then
+          if builtins.isList sourceProvenance then
+            if builtins.any (s: s.shortName or "" == "fromSource") sourceProvenance then
+              "source"
+            else if builtins.any (s: s.shortName or "" == "binaryNativeCode") sourceProvenance then
+              "binary"
+            else if builtins.any (s: s.shortName or "" == "binaryBytecode") sourceProvenance then
+              "bytecode"
+            else
+              "unknown"
+          else
+            "unknown"
+        else
+          "unknown";
+    in
+    {
+      description = pkg.meta.description or "No description available";
+      version = pkg.version or "unknown";
+      license = licenseStr;
+      homepage = pkg.meta.homepage or null;
+      sourceType = sourceType;
+      hideFromDocs = pkg.passthru.hideFromDocs or false;
+    };
+
+  results = builtins.listToAttrs (
+    builtins.map (name: {
+      name = name;
+      value =
+        let
+          pkg = flake.packages.x86_64-linux.${name} or null;
+          metadata = if pkg != null then extractMetadata pkg else null;
+        in
+        # Filter out packages with hideFromDocs = true
+        if metadata != null && !(metadata.hideFromDocs or false) then metadata else null;
+    }) packages
+  );
+in
+results
+</file>
+
+<file path="scripts/generate-package-docs.py">
+#!/usr/bin/env python3
+"""Generate markdown documentation for all packages using nix eval."""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+
+def get_all_packages_metadata() -> dict[str, dict[str, str | bool | None]]:
+    """Get metadata for all packages using a single nix eval."""
+    nix_file = Path(__file__).parent / "generate-package-docs.nix"
+
+    try:
+        result = subprocess.run(
+            [
+                "nix",
+                "eval",
+                "--json",
+                "--file",
+                str(nix_file),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except subprocess.CalledProcessError as e:
+        print(f"Error running nix eval: {e}", file=sys.stderr)
+        if e.stderr:
+            print(f"stderr: {e.stderr}", file=sys.stderr)
+        raise
+
+    data = json.loads(result.stdout)
+    # Filter out null values (packages that failed to evaluate)
+    return {k: v for k, v in data.items() if v is not None}
+
+
+def generate_package_doc(package: str, metadata: dict[str, str | bool | None]) -> None:
+    """Generate markdown documentation for a package."""
+    print(f"#### {package}")
+    print()
+    print(
+        f"- **Description**: {metadata.get('description', 'No description available')}"
+    )
+    print(f"- **Version**: {metadata.get('version', 'unknown')}")
+    print(f"- **Source**: {metadata.get('sourceType', 'unknown')}")
+    print(f"- **License**: {metadata.get('license', 'Check package')}")
+
+    homepage = metadata.get("homepage")
+    if homepage:
+        print(f"- **Homepage**: {homepage}")
+
+    print(f"- **Usage**: `nix run github:numtide/nix-ai-tools#{package} -- --help`")
+
+    # Check for package-specific README
+    readme_path = Path(f"packages/{package}/README.md")
+    if readme_path.exists():
+        print(
+            f"- **Documentation**: See [packages/{package}/README.md]"
+            f"(packages/{package}/README.md) for detailed usage"
+        )
+
+    print()
+
+
+def main() -> None:
+    """Run the main documentation generation process."""
+    # Get metadata for all packages at once
+    all_metadata = get_all_packages_metadata()
+
+    # Generate documentation for each package (sorted by name)
+    for package in sorted(all_metadata.keys()):
+        metadata = all_metadata[package]
+        generate_package_doc(package, metadata)
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path=".gitignore">
+# Nix
+result
+result-*
+.direnv
+
+# Editor
+.vscode
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+__pycache__
+</file>
+
+<file path="AGENTS.md">
+# Repository Guidelines
+
+## Project Structure & Module Organization
+
+- Root: `flake.nix`, `flake.lock`, `devshell.nix`, `README.md`.
+- Packages live under `packages/<tool>/` with `package.nix`, `default.nix`, optional `update.py`, and lockfiles when needed.
+- Formatting config: `packages/formatter/treefmt.nix`.
+- Utilities and docs: `scripts/`, `docs/`, `.github/`.
+
+## Build, Test, and Development Commands
+
+- Enter dev shell: `nix develop`.
+- Build a package: `nix build --accept-flake-config .#<package>` (e.g., `nix build .#claude-code`).
+- Run without installing: `nix run .#<package> -- --help`.
+- Repo checks (builds + lints): `nix flake check`.
+- Format everything: `nix fmt`.
+- Regenerate README package section: `./scripts/generate-package-docs.sh`.
+
+## Coding Style & Naming Conventions
+
+- Indentation: 2 spaces; avoid tabs.
+- Nix: small, composable derivations; prefer `buildNpmPackage`/`rustPlatform.buildRustPackage`/`stdenv.mkDerivation` as in existing packages.
+- File layout per package: `package.nix` (definition), `default.nix` (wrapper), `update.py` (optional updater using `scripts/updater/` library).
+- Tools via treefmt: nixfmt, deadnix, shfmt, shellcheck, mdformat, yamlfmt, taplo. Always run `nix fmt` before committing.
+
+### Package Metadata Requirements
+
+Every package MUST have proper metadata in `package.nix`:
+
+```nix
+meta = with lib; {
+  description = "Clear, concise description";
+  homepage = "https://project-homepage.com";
+  license = licenses.mit; # or licenses.unfree, etc.
+  sourceProvenance = with lib.sourceTypes; [ fromSource ];
+  maintainers = with maintainers; [ username ];
+  mainProgram = "binary-name";
+  platforms = platforms.all; # or specific platforms
+};
+```
+
+#### Custom Maintainers
+
+For maintainers not yet in nixpkgs, define them in `lib/default.nix`:
+
+```nix
+{ inputs, ... }:
+inputs.nixpkgs.lib.extend (
+  _final: prev: {
+    maintainers = prev.maintainers // {
+      username = {
+        github = "github-username";
+        githubId = 123456; # Get from: curl -s https://api.github.com/users/username | jq -r '.id'
+        name = "Full Name";
+      };
+    };
+  }
+)
+```
+
+Then in `packages/<package>/default.nix`, pass `flake` to the package:
+
+```nix
+{ pkgs, flake }: pkgs.callPackage ./package.nix { inherit flake; }
+```
+
+And in `packages/<package>/package.nix`, reference custom maintainers:
+
+```nix
+{
+  lib,
+  flake,
+  # ... other args
+}:
+
+stdenv.mkDerivation rec {
+  # ...
+  meta = with lib; {
+    maintainers = with flake.lib.maintainers; [ username ];
+    # ... other meta
+  };
+}
+```
+
+## Testing Guidelines
+
+- Build locally: `nix build .#<package>`.
+- Run flake checks: `nix flake check`.
+- Per-package checks (when defined): `nix build .#checks.$(nix eval --raw --impure --expr builtins.currentSystem).pkgs-<package>`.
+- For scripts, ensure `shellcheck` passes; enable `doCheck = true` in packages when feasible.
+
+## Commit & Pull Request Guidelines
+
+- Commit style mirrors history: `<package>: summary`.
+  - Version bumps: `<package>: X -> Y (#123)`; new packages: `<package>: init at X.Y.Z`.
+- PRs: clear description, rationale, and testing notes; link issues; include sample run output for CLIs.
+- Before pushing: run `nix fmt` and `nix flake check`.
+
+## Security & Configuration Tips
+
+- Some tools are unfree; enable unfree if needed in your Nix config.
+- Sandbox experiments: see `packages/claudebox/` for a confined execution wrapper.
+- Pin sources with hashes; avoid network access at build time.
+
+## Installing Nix (Required for Package Testing)
+
+When working on package requests or fixes, you MUST install Nix from the official installer to properly test changes,
+unless already present
+
+```bash
+# Install Nix with daemon mode
+sh <(curl -L https://nixos.org/nix/install) --daemon
+
+# Enable flakes and nix-command (required for this repository)
+echo "experimental-features = nix-command flakes" | sudo tee -a /etc/nix/nix.conf
+
+# Restart the Nix daemon to apply changes
+if [[ "$OSTYPE" == "darwin"* ]]; then
+  sudo launchctl kickstart -k system/org.nixos.nix-daemon
+else
+  sudo systemctl restart nix-daemon
+fi
+```
+
+### Common Issues and Solutions
+
+1. **Rust packages with git dependencies**: May fail during cargo vendoring if dependencies have workspace inheritance issues. Consider using pre-built binaries as a workaround.
+
+1. **Binary packages**: When packaging pre-built binaries:
+
+   - Use `dontUnpack = true` if the download is a single executable file
+   - Use `autoPatchelfHook` on Linux to handle dynamic library dependencies
+   - Common missing libraries: `gcc-unwrapped.lib` for libgcc_s.so.1
+
+1. **Update scripts**: Follow shellcheck recommendations - declare and assign variables separately to avoid masking return values.
+</file>
+
+<file path="CLAUDE.md">
+AGENTS.md
+</file>
+
+<file path="devshell.nix">
+{ pkgs, perSystem }:
+pkgs.mkShellNoCC {
+  packages = [
+    # Tools needed for update scripts
+    pkgs.bash
+    pkgs.coreutils
+    pkgs.curl
+    pkgs.gh
+    pkgs.gnugrep
+    pkgs.gnused
+    pkgs.jq
+    pkgs.nix-prefetch-scripts
+    pkgs.nix-update
+    pkgs.nodejs
+
+    # Formatter
+    perSystem.self.formatter
+  ];
+
+  shellHook = ''
+    export PRJ_ROOT=$PWD
+  '';
+}
+</file>
+
+<file path="flake.lock">
+{
+  "nodes": {
+    "blueprint": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "systems": "systems"
+      },
+      "locked": {
+        "lastModified": 1763308703,
+        "narHash": "sha256-O9Y+Wer8wOh+N+4kcCK5p/VLrXyX+ktk0/s3HdZvJzk=",
+        "owner": "numtide",
+        "repo": "blueprint",
+        "rev": "5a9bba070f801d63e2af3c9ef00b86b212429f4f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "blueprint",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1764611609,
+        "narHash": "sha256-yU9BNcP0oadUKupw0UKmO9BKDOVIg9NStdJosEbXf8U=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "8c29968b3a942f2903f90797f9623737c215737c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixpkgs-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "blueprint": "blueprint",
+        "nixpkgs": "nixpkgs",
+        "treefmt-nix": "treefmt-nix"
+      }
+    },
+    "systems": {
+      "locked": {
+        "lastModified": 1681028828,
+        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
+        "owner": "nix-systems",
+        "repo": "default",
+        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default",
+        "type": "github"
+      }
+    },
+    "treefmt-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1762938485,
+        "narHash": "sha256-AlEObg0syDl+Spi4LsZIBrjw+snSVU4T8MOeuZJUJjM=",
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "rev": "5b4ee75aeefd1e2d5a1cc43cf6ba65eba75e83e4",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "type": "github"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
+</file>
+
+<file path="flake.nix">
+{
+  description = "Exploring integration between Nix and AI coding agents";
+  nixConfig = {
+    extra-substituters = [ "https://numtide.cachix.org" ];
+    extra-trusted-public-keys = [ "numtide.cachix.org-1:2ps1kLBUWjxIneOy1Ik6cQjb41X0iXVXeHigGmycPPE=" ];
+  };
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    blueprint = {
+      url = "github:numtide/blueprint";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    treefmt-nix = {
+      url = "github:numtide/treefmt-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs =
+    inputs:
+    inputs.blueprint {
+      inherit inputs;
+      nixpkgs.config.allowUnfree = true;
+    };
+}
+</file>
+
+<file path="LICENSE">
+MIT License
+
+Copyright (c) 2024 Numtide
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</file>
+
+<file path="pyproject.toml">
+[project]
+name = "nix-ai-tools"
+version = "0.1.0"
+description = "Nix package updater library and tools"
+requires-python = ">=3.13"
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_any_unimported = false
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_no_return = true
+check_untyped_defs = true
+strict_equality = true
+strict_optional = true
+# Treat each update.py as a separate script, not a module
+explicit_package_bases = true
+namespace_packages = true
+# Add scripts directory to path so updater module can be found
+mypy_path = "scripts"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+  "E501",   # line too long (handled by formatter)
+  "D203",   # incompatible with D211
+  "D213",   # incompatible with D212
+  "S603",   # subprocess without shell=True is safe with controlled inputs
+  "S607",
+  "S310",
+  "T201",   # print statements are acceptable in update scripts
+  "EXE003", # nix shebang is valid
+  "EXE005", # nix multi-line shebang is valid
+  "COM812", # conflicts with formatter
+]
+
+[tool.ruff.lint.pylint]
+max-args = 7     # Allow more arguments for updater classes
+max-returns = 10
+</file>
+
+<file path="README.md">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/numtide/nix-ai-tools/releases/download/assets/nix-ai-tools-banner--dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://github.com/numtide/nix-ai-tools/releases/download/assets/nix-ai-tools-banner--white.svg">
+  <img alt="nix-ai-tools" src="https://github.com/numtide/nix-ai-tools/releases/download/assets/nix-ai-tools-banner--white.svg">
+</picture>
+
+[![Mentioned in Awesome Gemini CLI](https://awesome.re/mentioned-badge.svg)](https://github.com/Piebald-AI/awesome-gemini-cli)
+
+Exploring the integration between Nix and AI coding agents. This repository serves as a testbed for packaging, sandboxing, and enhancing AI-powered development tools within the Nix ecosystem.
+
+## Daily Updates
+
+This repository uses GitHub Actions to automatically update all packages and flake inputs daily.
+
+## Available Tools
+
+<!-- `> ./scripts/generate-package-docs.py` -->
+
+<!-- BEGIN mdsh -->
+
+#### amp
+
+- **Description**: CLI for Amp, an agentic coding tool in research preview from Sourcegraph
+- **Version**: 0.0.1763942525-gea5db0
+- **Source**: bytecode
+- **License**: unfree
+- **Homepage**: https://ampcode.com/
+- **Usage**: `nix run github:numtide/nix-ai-tools#amp -- --help`
+
+#### backlog-md
+
+- **Description**: Backlog.md - A tool for managing project collaboration between humans and AI Agents in a git ecosystem
+- **Version**: 1.20.1
+- **Source**: source
+- **License**: MIT
+- **Homepage**: https://github.com/MrLesk/Backlog.md
+- **Usage**: `nix run github:numtide/nix-ai-tools#backlog-md -- --help`
+
+#### catnip
+
+- **Description**: Developer environment that's like catnip for agentic programming
+- **Version**: 0.11.3
+- **Source**: binary
+- **License**: Apache-2.0
+- **Homepage**: https://github.com/wandb/catnip
+- **Usage**: `nix run github:numtide/nix-ai-tools#catnip -- --help`
+
+#### ccstatusline
+
+- **Description**: A highly customizable status line formatter for Claude Code CLI
+- **Version**: 2.0.23
+- **Source**: bytecode
+- **License**: MIT
+- **Homepage**: https://github.com/sirmalloc/ccstatusline
+- **Usage**: `nix run github:numtide/nix-ai-tools#ccstatusline -- --help`
+
+#### ccusage
+
+- **Description**: Usage analysis tool for Claude Code
+- **Version**: 17.1.6
+- **Source**: bytecode
+- **License**: MIT
+- **Homepage**: https://github.com/ryoppippi/ccusage
+- **Usage**: `nix run github:numtide/nix-ai-tools#ccusage -- --help`
+
+#### ccusage-codex
+
+- **Description**: Usage analysis tool for OpenAI Codex sessions
+- **Version**: 17.1.6
+- **Source**: bytecode
+- **License**: MIT
+- **Homepage**: https://github.com/ryoppippi/ccusage
+- **Usage**: `nix run github:numtide/nix-ai-tools#ccusage-codex -- --help`
+
+#### claude-code
+
+- **Description**: Agentic coding tool that lives in your terminal, understands your codebase, and helps you code faster
+- **Version**: 2.0.50
+- **Source**: source
+- **License**: unfree
+- **Homepage**: https://github.com/anthropics/claude-code
+- **Usage**: `nix run github:numtide/nix-ai-tools#claude-code -- --help`
+
+#### claude-code-acp
+
+- **Description**: An ACP-compatible coding agent powered by the Claude Code SDK (TypeScript)
+- **Version**: 0.10.6
+- **Source**: source
+- **License**: Apache-2.0
+- **Homepage**: https://github.com/zed-industries/claude-code-acp
+- **Usage**: `nix run github:numtide/nix-ai-tools#claude-code-acp -- --help`
+
+#### claude-code-router
+
+- **Description**: Use Claude Code without an Anthropics account and route it to another LLM provider
+- **Version**: 1.0.71
+- **Source**: bytecode
+- **License**: MIT
+- **Homepage**: https://github.com/musistudio/claude-code-router
+- **Usage**: `nix run github:numtide/nix-ai-tools#claude-code-router -- --help`
+
+#### claudebox
+
+- **Description**: Sandboxed environment for Claude Code
+- **Version**: unknown
+- **Source**: source
+- **License**: Check package
+- **Homepage**: https://github.com/numtide/nix-ai-tools/tree/main/packages/claudebox
+- **Usage**: `nix run github:numtide/nix-ai-tools#claudebox -- --help`
+- **Documentation**: See [packages/claudebox/README.md](packages/claudebox/README.md) for detailed usage
+
+#### code
+
+- **Description**: Fork of codex. Orchestrate agents from OpenAI, Claude, Gemini or any provider.
+- **Version**: 0.5.2
+- **Source**: source
+- **License**: Apache-2.0
+- **Homepage**: https://github.com/just-every/code/
+- **Usage**: `nix run github:numtide/nix-ai-tools#code -- --help`
+
+#### coderabbit-cli
+
+- **Description**: AI-powered code review CLI tool
+- **Version**: 0.3.4
+- **Source**: binary
+- **License**: unfree
+- **Homepage**: https://coderabbit.ai
+- **Usage**: `nix run github:numtide/nix-ai-tools#coderabbit-cli -- --help`
+
+#### codex
+
+- **Description**: OpenAI Codex CLI - a coding agent that runs locally on your computer
+- **Version**: 0.63.0
+- **Source**: source
+- **License**: Apache-2.0
+- **Homepage**: https://github.com/openai/codex
+- **Usage**: `nix run github:numtide/nix-ai-tools#codex -- --help`
+
+#### codex-acp
+
+- **Description**: An ACP-compatible coding agent powered by Codex
+- **Version**: 0.5.0
+- **Source**: source
+- **License**: Apache-2.0
+- **Homepage**: https://github.com/zed-industries/codex-acp
+- **Usage**: `nix run github:numtide/nix-ai-tools#codex-acp -- --help`
+- **Documentation**: See [packages/codex-acp/README.md](packages/codex-acp/README.md) for detailed usage
+
+#### copilot-cli
+
+- **Description**: GitHub Copilot CLI brings the power of Copilot coding agent directly to your terminal.
+- **Version**: 0.0.362
+- **Source**: bytecode
+- **License**: unfree
+- **Homepage**: https://github.com/github/copilot-cli
+- **Usage**: `nix run github:numtide/nix-ai-tools#copilot-cli -- --help`
+
+#### crush
+
+- **Description**: The glamourous AI coding agent for your favourite terminal
+- **Version**: 0.18.5
+- **Source**: source
+- **License**: MIT
+- **Homepage**: https://github.com/charmbracelet/crush
+- **Usage**: `nix run github:numtide/nix-ai-tools#crush -- --help`
+
+#### cursor-agent
+
+- **Description**: Cursor Agent - CLI tool for Cursor AI code editor
+- **Version**: 2025.11.20-a4d3945
+- **Source**: binary
+- **License**: unfree
+- **Homepage**: https://cursor.com/
+- **Usage**: `nix run github:numtide/nix-ai-tools#cursor-agent -- --help`
+
+#### droid
+
+- **Description**: Factory AI's Droid - AI-powered development agent for your terminal
+- **Version**: 0.26.12
+- **Source**: binary
+- **License**: unfree
+- **Homepage**: https://factory.ai
+- **Usage**: `nix run github:numtide/nix-ai-tools#droid -- --help`
+
+#### eca
+
+- **Description**: Editor Code Assistant (ECA) - AI pair programming capabilities agnostic of editor
+- **Version**: 0.79.1
+- **Source**: binary
+- **License**: Apache-2.0
+- **Homepage**: https://github.com/editor-code-assistant/eca
+- **Usage**: `nix run github:numtide/nix-ai-tools#eca -- --help`
+
+#### forge
+
+- **Description**: AI-Enhanced Terminal Development Environment - A comprehensive coding agent that integrates AI capabilities with your development environment
+- **Version**: 1.6.0
+- **Source**: binary
+- **License**: MIT
+- **Homepage**: https://github.com/antinomyhq/forge
+- **Usage**: `nix run github:numtide/nix-ai-tools#forge -- --help`
+- **Documentation**: See [packages/forge/README.md](packages/forge/README.md) for detailed usage
+
+#### gemini-cli
+
+- **Description**: AI agent that brings the power of Gemini directly into your terminal
+- **Version**: 0.17.1
+- **Source**: source
+- **License**: Apache-2.0
+- **Homepage**: https://github.com/google-gemini/gemini-cli
+- **Usage**: `nix run github:numtide/nix-ai-tools#gemini-cli -- --help`
+
+#### goose-cli
+
+- **Description**: CLI for Goose - a local, extensible, open source AI agent that automates engineering tasks
+- **Version**: 1.15.0
+- **Source**: source
+- **License**: Apache-2.0
+- **Homepage**: https://github.com/block/goose
+- **Usage**: `nix run github:numtide/nix-ai-tools#goose-cli -- --help`
+
+#### handy
+
+- **Description**: Fast and accurate local transcription app using AI models
+- **Version**: 0.6.2
+- **Source**: binary
+- **License**: unfree
+- **Homepage**: https://handy.computer/
+- **Usage**: `nix run github:numtide/nix-ai-tools#handy -- --help`
+
+#### kilocode-cli
+
+- **Description**: The open-source AI coding agent. Now available in your terminal.
+- **Version**: 0.6.0
+- **Source**: bytecode
+- **License**: Apache-2.0
+- **Homepage**: https://kilocode.ai/cli
+- **Usage**: `nix run github:numtide/nix-ai-tools#kilocode-cli -- --help`
+
+#### nanocoder
+
+- **Description**: A beautiful local-first coding agent running in your terminal - built by the community for the community ⚒
+- **Version**: 1.16.5
+- **Source**: source
+- **License**: MIT
+- **Homepage**: https://github.com/Mote-Software/nanocoder
+- **Usage**: `nix run github:numtide/nix-ai-tools#nanocoder -- --help`
+
+#### opencode
+
+- **Description**: AI coding agent built for the terminal
+- **Version**: 1.0.106
+- **Source**: source
+- **License**: MIT
+- **Homepage**: https://github.com/sst/opencode
+- **Usage**: `nix run github:numtide/nix-ai-tools#opencode -- --help`
+
+#### openskills
+
+- **Description**: Universal skills loader for AI coding agents - install and load Anthropic SKILL.md format skills in any agent
+- **Version**: 1.2.1
+- **Source**: source
+- **License**: Apache-2.0
+- **Homepage**: https://github.com/numman-ali/openskills
+- **Usage**: `nix run github:numtide/nix-ai-tools#openskills -- --help`
+
+#### openspec
+
+- **Description**: Spec-driven development for AI coding assistants
+- **Version**: 0.16.0
+- **Source**: bytecode
+- **License**: MIT
+- **Homepage**: https://github.com/Fission-AI/OpenSpec
+- **Usage**: `nix run github:numtide/nix-ai-tools#openspec -- --help`
+
+#### qwen-code
+
+- **Description**: Command-line AI workflow tool for Qwen3-Coder models
+- **Version**: 0.2.3
+- **Source**: source
+- **License**: Apache-2.0
+- **Homepage**: https://github.com/QwenLM/qwen-code
+- **Usage**: `nix run github:numtide/nix-ai-tools#qwen-code -- --help`
+
+#### spec-kit
+
+- **Description**: Specify CLI, part of GitHub Spec Kit. A tool to bootstrap your projects for Spec-Driven Development (SDD)
+- **Version**: 0.0.85
+- **Source**: source
+- **License**: MIT
+- **Homepage**: https://github.com/github/spec-kit
+- **Usage**: `nix run github:numtide/nix-ai-tools#spec-kit -- --help`
+
+<!-- END mdsh -->
+
+## Installation
+
+### Using Nix Flakes
+
+Add to your system configuration:
+
+```nix
+{
+  inputs = {
+    nix-ai-tools.url = "github:numtide/nix-ai-tools";
+  };
+
+  # In your system packages:
+  environment.systemPackages = with inputs.nix-ai-tools.packages.${pkgs.system}; [
+    claude-code
+    opencode
+    gemini-cli
+    qwen-code
+    # ... other tools
+  ];
+}
+```
+
+### Try Without Installing
+
+```bash
+# Try Claude Code
+nix run github:numtide/nix-ai-tools#claude-code
+
+# Try OpenCode
+nix run github:numtide/nix-ai-tools#opencode
+
+# Try Gemini CLI
+nix run github:numtide/nix-ai-tools#gemini-cli
+
+# Try Qwen Code
+nix run github:numtide/nix-ai-tools#qwen-code
+
+# etc...
+```
+
+### Binary Cache
+
+Pre-built binaries are available from the Numtide Cachix cache. All packages are built daily via CI and pushed to the cache, so you can avoid compiling from source.
+
+This cache is automatically configured when this flake is used directly (e.g `nix run github:numtide/nix-ai-tools#claude-code`)
+
+To use the binary cache when using this flake as an input, add `nixConfig` to your flake:
+
+```nix
+{
+  nixConfig = {
+    extra-substituters = [ "https://numtide.cachix.org" ];
+    extra-trusted-public-keys = [ "numtide.cachix.org-1:2ps1kLBUWjxIneOy1Ik6cQjb41X0iXVXeHigGmycPPE=" ];
+  };
+}
+```
+
+## Development
+
+### Setup Development Environment
+
+```bash
+nix develop
+```
+
+### Building Packages
+
+```bash
+# Build a specific package
+nix build .#claude-code
+nix build .#opencode
+nix build .#qwen-code
+# etc...
+```
+
+### Code Quality
+
+```bash
+# Format all code
+nix fmt
+
+# Run checks
+nix flake check
+```
+
+## Package Details
+
+### Platform Support
+
+All packages support:
+
+- `x86_64-linux`
+- `aarch64-linux`
+- `x86_64-darwin`
+- `aarch64-darwin`
+
+## Experimental Features
+
+This repository serves as a laboratory for exploring how Nix can enhance AI-powered development:
+
+### Current Experiments
+
+- **Sandboxed execution**: claudebox demonstrates transparent, sandboxed AI agent execution
+- **Provider abstraction**: claude-code-router explores decoupling AI interfaces from specific providers
+- **Tool composition**: Investigating how multiple AI agents can work together in Nix environments
+
+## Contributing
+
+Contributions are welcome! Please:
+
+1. Fork the repository
+1. Create a feature branch
+1. Run `nix fmt` before committing
+1. Submit a pull request
+
+## See also
+
+- https://github.com/k3d3/claude-desktop-linux-flake
+
+## License
+
+Individual tools are licensed under their respective licenses.
+
+The Nix packaging code in this repository is licensed under MIT.
+</file>
+
+</files>

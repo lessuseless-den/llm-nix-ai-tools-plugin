@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llm-nix-agents"
+version = "0.1.0"
+description = "LLM plugin to integrate nix-ai-tools agents."
+dependencies = ["llm"]
+
+# This section registers the plugin with the 'llm' CLI
+[project.entry-points.llm]
+nix_agents = "llm_nix_agents"
+
+# Tell setuptools to find the single-file module
+[tool.setuptools]
+py-modules = ["llm_nix_agents"]
